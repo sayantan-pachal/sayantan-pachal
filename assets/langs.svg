@@ -69,29 +69,29 @@
     <!-- Multi-Language Progress Bar -->
     <rect x="24" y="68" width="492" height="12" rx="6" class="track" />
     <g clip-path="url(#barClip)">
-      <rect x="24" y="68" width="425.7" height="12" fill="#f1e05a" />
-      <rect x="449.7" y="68" width="29.3" height="12" fill="#e34c26" />
-      <rect x="479.0" y="68" width="21.7" height="12" fill="#663399" />
-      <rect x="500.7" y="68" width="9.6" height="12" fill="#3572A5" />
-      <rect x="510.3" y="68" width="3.1" height="12" fill="#f34b7d" />
+      <rect x="24" y="68" width="429.7" height="12" fill="#f1e05a" />
+      <rect x="453.7" y="68" width="27.6" height="12" fill="#e34c26" />
+      <rect x="481.2" y="68" width="20.4" height="12" fill="#663399" />
+      <rect x="501.6" y="68" width="9.0" height="12" fill="#3572A5" />
+      <rect x="510.6" y="68" width="3.0" height="12" fill="#f34b7d" />
     </g>
 
     <!-- Column 1 -->
     <g transform="translate(24, 106)">
       <circle cx="6" cy="-4" r="5" fill="#f1e05a" />
-      <text x="18" y="0"><tspan class="key">JavaScript </tspan><tspan class="dots">........... </tspan><tspan class="val">86.5%</tspan></text>
+      <text x="18" y="0"><tspan class="key">JavaScript </tspan><tspan class="dots">........... </tspan><tspan class="val">87.3%</tspan></text>
 
       <circle cx="6" cy="22" r="5" fill="#e34c26" />
-      <text x="18" y="26"><tspan class="key">HTML       </tspan><tspan class="dots">..... </tspan><tspan class="val">6.0%</tspan></text>
+      <text x="18" y="26"><tspan class="key">HTML       </tspan><tspan class="dots">..... </tspan><tspan class="val">5.6%</tspan></text>
 
       <circle cx="6" cy="48" r="5" fill="#663399" />
-      <text x="18" y="52"><tspan class="key">CSS        </tspan><tspan class="dots">.......... </tspan><tspan class="val">4.4%</tspan></text>
+      <text x="18" y="52"><tspan class="key">CSS        </tspan><tspan class="dots">.......... </tspan><tspan class="val">4.1%</tspan></text>
     </g>
 
     <!-- Column 2 -->
     <g transform="translate(284, 106)">
       <circle cx="6" cy="-4" r="5" fill="#3572A5" />
-      <text x="18" y="0"><tspan class="key">Python     </tspan><tspan class="dots">..... </tspan><tspan class="val">1.9%</tspan></text>
+      <text x="18" y="0"><tspan class="key">Python     </tspan><tspan class="dots">..... </tspan><tspan class="val">1.8%</tspan></text>
 
       <circle cx="6" cy="22" r="5" fill="#f34b7d" />
       <text x="18" y="26"><tspan class="key">C++        </tspan><tspan class="dots">........ </tspan><tspan class="val">0.6%</tspan></text>
