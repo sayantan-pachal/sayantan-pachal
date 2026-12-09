@@ -26,7 +26,7 @@ jobs:
 
       - name: Run Builder Scripts
         env:
-          GH_PAT: ${{ secrets.GH_PAT }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           python build_metrics.py
           python build_projects.py

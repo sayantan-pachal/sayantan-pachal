@@ -1,11 +1,16 @@
 import os
 import json
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
 USERNAME = "sayantan-pachal"
-TOKEN = os.environ.get("GH_PAT")
-HEADERS = {"Authorization": f"Bearer {TOKEN}"}
+TOKEN = os.environ.get("GH_PAT") or os.environ.get("GITHUB_TOKEN")
+HEADERS = {
+    "Authorization": f"Bearer {TOKEN}",
+    "Accept": "application/vnd.github+json",
+    "User-Agent": "github-metrics-builder",
+}
 
 # Corrected GraphQL Query (pullRequests and issues moved under user)
 query = """
@@ -35,11 +40,28 @@ query($login: String!) {
 """
 
 def fetch_data():
+    if not TOKEN:
+        raise RuntimeError("GitHub authentication token is missing")
+
     req = urllib.request.Request("https://api.github.com/graphql", 
                                  data=json.dumps({"query": query, "variables": {"login": USERNAME}}).encode("utf-8"), 
                                  headers=HEADERS, method="POST")
-    with urllib.request.urlopen(req) as response:
-        return json.loads(response.read().decode())["data"]["user"]
+    try:
+        with urllib.request.urlopen(req, timeout=30) as response:
+            payload = json.loads(response.read().decode())
+    except urllib.error.HTTPError as error:
+        if error.code == 401:
+            raise RuntimeError("GitHub rejected the authentication token (HTTP 401)") from error
+        raise
+
+    if payload.get("errors"):
+        messages = "; ".join(error.get("message", "Unknown GraphQL error") for error in payload["errors"])
+        raise RuntimeError(f"GitHub GraphQL query failed: {messages}")
+
+    data = payload.get("data")
+    if not data or not data.get("user"):
+        raise RuntimeError("GitHub GraphQL response did not contain profile data")
+    return data["user"]
 
 def format_date_range(start_str, end_str):
     if not start_str or not end_str: return "Present"
