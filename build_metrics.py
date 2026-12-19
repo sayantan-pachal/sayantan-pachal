@@ -2,15 +2,11 @@ import os
 import json
 import urllib.error
 import urllib.request
+import warnings
 from datetime import datetime, timezone
 
 USERNAME = "sayantan-pachal"
-TOKEN = os.environ.get("GH_PAT") or os.environ.get("GITHUB_TOKEN")
-HEADERS = {
-    "Authorization": f"Bearer {TOKEN}",
-    "Accept": "application/vnd.github+json",
-    "User-Agent": "github-metrics-builder",
-}
+TOKEN_ENV_VARS = ("GH_PAT", "METRICS_TOKEN", "GH_TOKEN", "GITHUB_TOKEN")
 
 # Corrected GraphQL Query (pullRequests and issues moved under user)
 query = """
@@ -40,12 +36,24 @@ query($login: String!) {
 """
 
 def fetch_data():
-    if not TOKEN:
-        raise RuntimeError("GitHub authentication token is missing")
+    token = None
+    for env_var in TOKEN_ENV_VARS:
+        token = os.environ.get(env_var)
+        if token:
+            break
+    if not token:
+        raise RuntimeError(
+            "GitHub authentication token is missing. Configure the repository "
+            "secret METRICS_TOKEN with a Personal Access Token."
+        )
 
     req = urllib.request.Request("https://api.github.com/graphql", 
                                  data=json.dumps({"query": query, "variables": {"login": USERNAME}}).encode("utf-8"), 
-                                 headers=HEADERS, method="POST")
+                                 headers={
+                                     "Authorization": f"Bearer {token}",
+                                     "Accept": "application/vnd.github+json",
+                                     "User-Agent": "github-metrics-builder",
+                                 }, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=30) as response:
             payload = json.loads(response.read().decode())
@@ -54,14 +62,138 @@ def fetch_data():
             raise RuntimeError("GitHub rejected the authentication token (HTTP 401)") from error
         raise
 
-    if payload.get("errors"):
-        messages = "; ".join(error.get("message", "Unknown GraphQL error") for error in payload["errors"])
-        raise RuntimeError(f"GitHub GraphQL query failed: {messages}")
+    errors = payload.get("errors") or []
+
+    def format_error(error):
+        extensions = error.get("extensions") or {}
+        path = ".".join(str(part) for part in error.get("path", [])) or "<no path>"
+        error_type = (
+            error.get("type")
+            or extensions.get("type")
+            or extensions.get("code")
+            or "unknown"
+        )
+        message = error.get("message", "Unknown GraphQL error")
+        return f"path={path}, type={error_type}: {message}", str(error_type).upper(), message
+
+    formatted_errors = [format_error(error) for error in errors]
+    fatal_errors = [
+        detail for detail, error_type, message in formatted_errors
+        if error_type in {"BAD_CREDENTIALS", "UNAUTHENTICATED", "UNAUTHORIZED"}
+        or "bad credentials" in message.lower()
+        or "invalid token" in message.lower()
+    ]
+    if fatal_errors:
+        raise RuntimeError(f"GitHub GraphQL authentication failed: {'; '.join(fatal_errors)}")
 
     data = payload.get("data")
-    if not data or not data.get("user"):
-        raise RuntimeError("GitHub GraphQL response did not contain profile data")
-    return data["user"]
+    if not isinstance(data, dict) or not isinstance(data.get("user"), dict):
+        details = "; ".join(item[0] for item in formatted_errors)
+        suffix = f" GraphQL errors: {details}" if details else ""
+        raise RuntimeError(f"GitHub GraphQL response did not contain required profile data.{suffix}")
+
+    user = data["user"]
+    required_paths = (
+        ("repositories", "totalCount"),
+        ("repositories", "nodes"),
+        ("pullRequests", "totalCount"),
+        ("issues", "totalCount"),
+        ("contributionsCollection", "totalCommitContributions"),
+        ("contributionsCollection", "restrictedContributionsCount"),
+        ("contributionsCollection", "contributionCalendar", "totalContributions"),
+        ("contributionsCollection", "contributionCalendar", "weeks"),
+    )
+    missing = []
+    optional_nulls = []
+    for path in required_paths:
+        value = user
+        for part in path:
+            if not isinstance(value, dict) or part not in value or value[part] is None:
+                missing.append(f"user.{'.'.join(path)}")
+                break
+            value = value[part]
+
+    repositories = user.get("repositories")
+    repo_nodes = repositories.get("nodes") if isinstance(repositories, dict) else None
+    if isinstance(repo_nodes, list):
+        for index, repo in enumerate(repo_nodes):
+            if not isinstance(repo, dict):
+                missing.append(f"user.repositories.nodes.{index}")
+                continue
+            stargazers = repo.get("stargazers")
+            if not isinstance(stargazers, dict) or stargazers.get("totalCount") is None:
+                missing.append(f"user.repositories.nodes.{index}.stargazers.totalCount")
+            languages = repo.get("languages")
+            edges = languages.get("edges") if isinstance(languages, dict) else None
+            if not isinstance(edges, list):
+                missing.append(f"user.repositories.nodes.{index}.languages.edges")
+                continue
+            for edge_index, edge in enumerate(edges):
+                node = edge.get("node") if isinstance(edge, dict) else None
+                if (
+                    not isinstance(edge, dict)
+                    or edge.get("size") is None
+                    or not isinstance(node, dict)
+                    or node.get("name") is None
+                ):
+                    missing.append(
+                        f"user.repositories.nodes.{index}.languages.edges.{edge_index}"
+                    )
+                elif node.get("color") is None:
+                    optional_nulls.append(
+                        f"user.repositories.nodes.{index}.languages.edges.{edge_index}.node.color"
+                    )
+
+    contributions = user.get("contributionsCollection")
+    contribution_calendar = (
+        contributions.get("contributionCalendar")
+        if isinstance(contributions, dict)
+        else None
+    )
+    weeks = contribution_calendar.get("weeks") if isinstance(contribution_calendar, dict) else None
+    if isinstance(weeks, list):
+        days = []
+        for week_index, week in enumerate(weeks):
+            week_days = week.get("contributionDays") if isinstance(week, dict) else None
+            if not isinstance(week_days, list):
+                missing.append(
+                    f"user.contributionsCollection.contributionCalendar.weeks.{week_index}.contributionDays"
+                )
+                continue
+            for day_index, day in enumerate(week_days):
+                if (
+                    not isinstance(day, dict)
+                    or day.get("contributionCount") is None
+                    or day.get("date") is None
+                ):
+                    missing.append(
+                        f"user.contributionsCollection.contributionCalendar.weeks.{week_index}.contributionDays.{day_index}"
+                    )
+                else:
+                    days.append(day)
+        if not days:
+            missing.append(
+                "user.contributionsCollection.contributionCalendar.weeks.contributionDays"
+            )
+
+    if missing:
+        details = "; ".join(item[0] for item in formatted_errors)
+        suffix = f" GraphQL errors: {details}" if details else ""
+        raise RuntimeError(
+            "GitHub GraphQL response is missing required metrics data: "
+            f"{', '.join(missing)}.{suffix}"
+        )
+
+    if formatted_errors or optional_nulls:
+        details = [item[0] for item in formatted_errors]
+        details.extend(f"path={path}, type=optional-null" for path in optional_nulls)
+        warnings.warn(
+            "GitHub GraphQL returned partial data; optional fields may be unavailable: "
+            + "; ".join(details),
+            RuntimeWarning,
+            stacklevel=2,
+        )
+    return user
 
 def format_date_range(start_str, end_str):
     if not start_str or not end_str: return "Present"
