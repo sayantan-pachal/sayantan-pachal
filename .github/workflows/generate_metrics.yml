@@ -34,15 +34,6 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Validate METRICS_TOKEN Secret
-        env:
-          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
-        run: |
-          if [ -z "$METRICS_TOKEN" ]; then
-            echo "::error::Repository secret METRICS_TOKEN is not configured. Add a Personal Access Token with access to the profile metrics GraphQL query."
-            exit 1
-          fi
-
       - name: Install Portrait Processing Dependency
         run: python -m pip install --quiet pillow
 
@@ -53,7 +44,7 @@ jobs:
 
       - name: Generate Live GitHub Metrics, Streak, Langs & Activity Skyline SVGs
         env:
-          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN || github.token }}
         run: python build_metrics.py
 
       - name: Commit and Push Generated SVGs
