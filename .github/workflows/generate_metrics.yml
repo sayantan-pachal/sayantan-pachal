@@ -6,12 +6,13 @@ on:
   push:
     paths:
       - 'theme.py'
+      - 'build_profile.py'
       - 'build_metrics.py'
       - 'build_projects.py'
-      - 'build_profile.py'
       - 'projects.json'
+      - 'Cinematic Chiaroscuro Portrait.png'
       - 'homeIntroPicture.jpg'
-      - 'assets/portrait.*'
+      - 'logo.svg'
   workflow_dispatch:
 
 permissions:
@@ -35,14 +36,14 @@ jobs:
 
       - name: Validate METRICS_TOKEN Secret
         env:
-          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN || github.token }}
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
         run: |
           if [ -z "$METRICS_TOKEN" ]; then
             echo "::error::Repository secret METRICS_TOKEN is not configured. Add a Personal Access Token with access to the profile metrics GraphQL query."
             exit 1
           fi
 
-      - name: Install Optional Portrait Dependency
+      - name: Install Portrait Processing Dependency
         run: python -m pip install --quiet pillow
 
       - name: Generate Profile, Tech Stack, Buttons & Projects SVGs
@@ -61,10 +62,10 @@ jobs:
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          git add assets/profile.svg assets/tech-stack.svg assets/btn-portfolio.svg assets/btn-linkedin.svg assets/btn-email.svg assets/stats.svg assets/streak.svg assets/langs.svg assets/projects.svg assets/activity.svg
+          git add assets/profile-dark.svg assets/profile-light.svg assets/tech-stack-dark.svg assets/tech-stack-light.svg assets/btn-portfolio-dark.svg assets/btn-portfolio-light.svg assets/btn-linkedin-dark.svg assets/btn-linkedin-light.svg assets/btn-email-dark.svg assets/btn-email-light.svg assets/stats-dark.svg assets/stats-light.svg assets/streak-dark.svg assets/streak-light.svg assets/langs-dark.svg assets/langs-light.svg assets/projects-dark.svg assets/projects-light.svg assets/activity-dark.svg assets/activity-light.svg
           if git diff --staged --quiet; then
             echo "No SVG changes to commit."
             exit 0
           fi
-          git commit -m "chore: auto-update profile, metrics, projects, and activity SVGs"
+          git commit -m "chore: auto-update paired dark/light profile, metrics, projects, and activity SVGs"
           git push

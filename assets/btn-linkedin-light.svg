@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="252" height="38" viewBox="0 0 252 38" role="img" aria-label="LINKEDIN: SAYANTAN PACHAL">
+  <rect x="0.75" y="0.75" width="250.5" height="36.5" rx="8"
+        fill="#eff6ff" stroke="#2563eb" stroke-opacity="0.48" stroke-width="1.15" />
+  <rect x="1.5" y="1.5" width="249" height="35" rx="7"
+        fill="none" stroke="#ffffff" stroke-opacity="0.60" stroke-width="0.9" />
+  <rect x="15" y="12" width="14" height="14" rx="2.5" fill="none" stroke="#475569" stroke-width="1.2" /><text x="22" y="23" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif" font-size="10" font-weight="700" fill="#475569">in</text>
+  <text x="137.0" y="23" text-anchor="middle" font-family="ui-monospace,'Cascadia Mono','Cascadia Code',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="11.5" letter-spacing="0.6">
+    <tspan fill="#475569" font-weight="600">LINKEDIN: </tspan>
+    <tspan fill="#2563eb" font-weight="700">SAYANTAN PACHAL</tspan>
+  </text>
+</svg>

@@ -1,40 +1,53 @@
-"""Generate assets/profile.svg (profile.exe), tech-stack.svg, and taskbar buttons.
+"""Generate paired dark/light profile.exe, tech-stack, and taskbar button SVGs.
 
-Exact visual fidelity & coordinates:
-- Canvas: 1180 x 630 (outer rect x=2 y=2 w=1176 h=626 rx=16)
-- Windows glassmorphic `.exe` title bar (height 46px, y=2..48) with icon, `profile.exe`, _, square, x
-- Left VISUAL.MAP (x=36 y=84 w=400 h=512 rx=10):
-  14s cross-fade (begin=2.0s) + 6 tvlight particles between:
-  1. Real base64-encoded homeIntroPicture.jpg (data:image/jpeg;base64,...)
-  2. Exact verbatim Sp orbital logo SVG with ORION // CORE.IDENTITY beneath at y=572
-- Right SYSTEM.INFO:
-  Vector dotted leaders, exact y baselines 162..570, clickable <a href> links, footer prompt at y=598.
+Outputs in assets/:
+- profile-dark.svg & profile-light.svg (halftone dot-matrix portrait <-> Sp orbital logo)
+- tech-stack-dark.svg & tech-stack-light.svg (15 monochrome vector brand logo icons)
+- btn-portfolio-{dark,light}.svg
+- btn-linkedin-{dark,light}.svg
+- btn-email-{dark,light}.svg
 """
 
-import base64
+from __future__ import annotations
+
+import math
 import os
 from typing import List, Optional, Tuple
 
 import theme
 
-PORTRAIT_PATH = "homeIntroPicture.jpg"
+PORTRAIT_CANDIDATES = (
+    "Cinematic Chiaroscuro Portrait.png",
+    os.path.join("assets", "portrait.png"),
+    os.path.join("assets", "portrait.jpg"),
+    "homeIntroPicture.jpg",
+)
 
-# Exact row data & y baselines matching the spec (no overlap, no clipping)
-SPEC_ROWS: List[Tuple[int, str, str, Optional[str]]] = [
-    (162, "Subject", "Sayantan Pachal", None),
-    (183, "Role", "CSE Student | Full-Stack Developer | AI Enthusiast", None),
-    (204, "Origin", "Howrah, West Bengal, India", None),
-    (225, "Education", "B.Tech CSE, B. P. Poddar Institute (BPPIMT), Kolkata", None),
-    (246, "Status", "Building Full-Stack + AI Systems | Scaling ORION", None),
-    (267, "", "Open to Internship Opportunities", None),
-    (288, "Organization", "Founder + Core Architect, ORION", None),
-    (312, "ToolChain", "React, Node.js, Express, Three.js, Tailwind, Git", None),
-    (333, "", "VS Code, Vercel, Render, Firebase, MongoDB, FastAPI", None),
-    (354, "Core.Lang", "Java, C++, Python, JavaScript, TypeScript, C", None),
-    (375, "Core.Frontend", "React.js, Three.js, R3F, Tailwind CSS, HTML5", None),
-    (396, "Core.Backend", "Node.js, Express.js, FastAPI, Flask, Apps Script", None),
-    (417, "Core.Database", "MongoDB Atlas, Firebase Firestore, Google Sheets", None),
-    (438, "Core.Infra", "Git, GitHub, Vercel, Render, Cloudinary", None),
+
+def find_portrait_path() -> str:
+    for candidate in PORTRAIT_CANDIDATES:
+        if os.path.isfile(candidate):
+            return candidate
+    raise FileNotFoundError(
+        f"No portrait image found. Checked: {', '.join(PORTRAIT_CANDIDATES)}"
+    )
+
+# Exact row data & y baselines (21px step, strictly increasing, no overlap/clipping)
+SPEC_ROWS: List[Tuple[int, str, str]] = [
+    (162, "Subject", "Sayantan Pachal"),
+    (183, "Role", "CSE Student | Full-Stack Developer | AI Enthusiast"),
+    (204, "Origin", "Howrah, West Bengal, India"),
+    (225, "Education", "B.Tech CSE, B. P. Poddar Institute (BPPIMT), Kolkata"),
+    (246, "Status", "Building Full-Stack + AI Systems | Scaling ORION"),
+    (267, "", "Open to Internship Opportunities"),
+    (288, "Organization", "Founder + Core Architect, ORION"),
+    (312, "ToolChain", "React, Node.js, Express, Three.js, Tailwind, Git"),
+    (333, "", "VS Code, Vercel, Render, Firebase, MongoDB, FastAPI"),
+    (354, "Core.Lang", "Java, C++, Python, JavaScript, TypeScript, C"),
+    (375, "Core.Frontend", "React.js, Three.js, R3F, Tailwind CSS, HTML5"),
+    (396, "Core.Backend", "Node.js, Express.js, FastAPI, Flask, Apps Script"),
+    (417, "Core.Database", "MongoDB Atlas, Firebase Firestore, Google Sheets"),
+    (438, "Core.Infra", "Git, GitHub, Vercel, Render, Cloudinary"),
 ]
 
 CONTACT_ROWS: List[Tuple[int, str, str, str]] = [
@@ -45,71 +58,158 @@ CONTACT_ROWS: List[Tuple[int, str, str, str]] = [
     (570, "Grid.Instagram", "https://www.instagram.com/sayantan_pachal/", "https://www.instagram.com/sayantan_pachal/"),
 ]
 
-# Monospace font estimate at font-size="13.5"
-KEY_X = 470.0
-VAL_END_X = 1125.0
-CHAR_W = 8.15
+
+def _lerp_hex(c1: Tuple[int, int, int], c2: Tuple[int, int, int], t: float) -> str:
+    t = max(0.0, min(1.0, t))
+    r = int(round(c1[0] + (c2[0] - c1[0]) * t))
+    g = int(round(c1[1] + (c2[1] - c1[1]) * t))
+    b = int(round(c1[2] + (c2[2] - c1[2]) * t))
+    return f"#{r:02x}{g:02x}{b:02x}"
 
 
-def encode_portrait_jpeg_data_uri(path: str = PORTRAIT_PATH) -> str:
-    """Read homeIntroPicture.jpg from repo root and return a data:image/jpeg;base64,... URI."""
-    if not os.path.isfile(path):
-        raise FileNotFoundError(f"Required portrait file not found: {path}")
-    with open(path, "rb") as f:
-        raw = f.read()
-    b64 = base64.b64encode(raw).decode("ascii")
-    return f"data:image/jpeg;base64,{b64}"
+def _build_portrait_dots(
+    image_path: str,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    mode: str = "dark",
+    cols: int = 48,
+    rows: int = 62,
+) -> str:
+    """Convert homeIntroPicture.jpg into a halftone dot-matrix vector layer."""
+    from PIL import Image, ImageEnhance, ImageOps
+
+    with Image.open(image_path) as img:
+        img = ImageOps.exif_transpose(img).convert("L")
+        iw, ih = img.size
+        target_ratio = w / h
+        if iw / ih > target_ratio:
+            new_w = int(ih * target_ratio)
+            left = (iw - new_w) // 2
+            img = img.crop((left, 0, left + new_w, ih))
+        else:
+            new_h = int(iw / target_ratio)
+            top = int((ih - new_h) * 0.22)
+            img = img.crop((0, top, iw, min(ih, top + new_h)))
+
+        img = ImageEnhance.Contrast(img).enhance(1.35)
+        img = img.resize((cols, rows), Image.Resampling.LANCZOS)
+        pixels = list(img.get_flattened_data() if hasattr(img, "get_flattened_data") else img.getdata())
+
+    cell_x = w / cols
+    cell_y = h / rows
+
+    # Dark: cyan-dark -> electric cyan -> mint emerald
+    # Light: slate-blue -> teal -> emerald
+    if mode == "dark":
+        c0, c1, c2 = (8, 145, 178), (34, 211, 238), (52, 211, 153)
+    else:
+        c0, c1, c2 = (51, 65, 85), (2, 132, 199), (13, 148, 136)
+
+    dots: List[str] = []
+    for row in range(rows):
+        ny = row / max(1, rows - 1)
+        for col in range(cols):
+            nx = col / max(1, cols - 1)
+            lum = pixels[row * cols + col] / 255.0
+            if mode == "dark":
+                val = lum
+            else:
+                # Apply soft vignette on light mode so dark studio background fades cleanly
+                dx = (nx - 0.50) * 1.92
+                dy = (ny - 0.45) * 1.65
+                vig = max(0.0, min(1.0, 1.0 - max(0.0, (dx * dx + dy * dy) ** 0.5 - 0.52) / 0.48))
+                val = (1.0 - lum) * vig
+            if val < 0.14:
+                continue
+
+            # Scale radius smoothly from 0.9px to 3.3px
+            norm = (val - 0.14) / 0.86
+            r = 0.9 + (norm ** 0.92) * 2.4
+            cx = x + (col + 0.5) * cell_x
+            cy = y + (row + 0.5) * cell_y
+
+            if norm < 0.5:
+                color = _lerp_hex(c0, c1, norm * 2.0)
+            else:
+                color = _lerp_hex(c1, c2, (norm - 0.5) * 2.0)
+
+            opacity = 0.32 + norm * 0.63
+            dots.append(
+                f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.2f}" '
+                f'fill="{color}" opacity="{opacity:.2f}" />'
+            )
+
+    return "\n        ".join(dots)
 
 
-def _leader_line(y: int, key: str, value: str) -> str:
-    """Render a crisp vector dotted leader line between key and right-aligned value."""
-    key_end = KEY_X + (len(key) * CHAR_W) if key else KEY_X - 10.0
-    val_start = VAL_END_X - (len(value) * CHAR_W)
-    x1 = key_end + 10.0
-    x2 = val_start - 10.0
-    if x2 <= x1:
-        return ""
-    return (
-        f'<line x1="{x1:.1f}" y1="{y - 4}" x2="{x2:.1f}" y2="{y - 4}" '
-        f'stroke="rgba(148,163,184,0.32)" stroke-width="1" '
-        f'stroke-dasharray="1 6" stroke-linecap="round" />'
-    )
+def _build_halo_dots(x: float, y: float, w: float, h: float, mode: str = "dark") -> str:
+    """Radial glowing halftone dot-matrix field behind the Sp orbital logo."""
+    cols, rows = 26, 34
+    cell_x = w / cols
+    cell_y = h / rows
+    mid_x = x + w / 2.0
+    mid_y = y + h / 2.0 - 20.0
+    max_d = math.hypot(w * 0.52, h * 0.46)
+
+    if mode == "dark":
+        c_inner, c_outer = (34, 211, 238), (52, 211, 153)
+    else:
+        c_inner, c_outer = (2, 132, 199), (5, 150, 105)
+
+    dots: List[str] = []
+    for row in range(rows):
+        for col in range(cols):
+            cx = x + (col + 0.5) * cell_x
+            cy = y + (row + 0.5) * cell_y
+            d = math.hypot(cx - mid_x, cy - mid_y) / max_d
+            if d > 1.05:
+                continue
+            strength = max(0.0, 1.0 - d)
+            r = 0.8 + strength * 2.0
+            op = 0.07 + strength * (0.30 if mode == "dark" else 0.22)
+            color = _lerp_hex(c_inner, c_outer, min(1.0, d))
+            dots.append(
+                f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.2f}" fill="{color}" opacity="{op:.2f}" />'
+            )
+    return "\n        ".join(dots)
 
 
-def _render_row(y: int, key: str, value: str, href: Optional[str] = None) -> str:
-    key_el = (
-        f'<text x="{KEY_X:.0f}" y="{y}" font-size="13.5" fill="#22D3EE">{theme.esc(key)}</text>'
-        if key
-        else ""
-    )
-    leader_el = _leader_line(y, key, value)
-    val_el = (
-        f'<text x="{VAL_END_X:.0f}" y="{y}" text-anchor="end" font-size="13.5" '
-        f'font-weight="600" fill="#F1F5F9">{theme.esc(value)}</text>'
-    )
-    inner = f"{key_el}{leader_el}{val_el}"
-    if href:
-        return f'    <a href="{theme.esc(href)}" target="_blank" rel="noopener noreferrer">{inner}</a>'
-    return f"    <g>{inner}</g>"
-
-
-def build_profile_svg(output_path: str = os.path.join("assets", "profile.svg")) -> None:
+def build_profile_svg(output_path: str, mode: str = "dark") -> None:
+    t = theme.get_theme(mode)
     width, height = 1180, 630
-    portrait_uri = encode_portrait_jpeg_data_uri(PORTRAIT_PATH)
+    u = f"profile-{t.mode}"
 
-    spec_lines = [_render_row(y, k, v, href) for y, k, v, href in SPEC_ROWS]
-    contact_lines = [_render_row(y, k, v, href) for y, k, v, href in CONTACT_ROWS]
+    portrait_path = find_portrait_path()
+    portrait_dots = _build_portrait_dots(portrait_path, 36, 84, 400, 512, mode=t.mode, cols=48, rows=62)
+    halo_dots = _build_halo_dots(36, 84, 400, 512, mode=t.mode)
 
-    # Exact verbatim Sp orbital logo defs & primitives
-    extra_defs = f"""  <defs>
-    <!-- Scanline Gradient -->
-    <linearGradient id="scanGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0" />
-      <stop offset="50%" stop-color="#22D3EE" stop-opacity="0.25" />
-      <stop offset="100%" stop-color="#34D399" stop-opacity="0" />
+    spec_lines = [
+        theme.dotted_leader_row(470, 1125, y, k, v, font_size=13.5, mode=t.mode)
+        for y, k, v in SPEC_ROWS
+    ]
+    contact_lines = [
+        theme.dotted_leader_row(470, 1125, y, k, v, font_size=13.5, mode=t.mode, href=href)
+        for y, k, v, href in CONTACT_ROWS
+    ]
+
+    pill_bg = "rgba(37,99,235,0.22)" if t.mode == "dark" else "rgba(2,132,199,0.12)"
+    pill_stroke = "rgba(96,165,250,0.35)" if t.mode == "dark" else "rgba(2,132,199,0.38)"
+    pill_text = "#60A5FA" if t.mode == "dark" else "#0369A1"
+    badge_bg = "rgba(4,7,15,0.80)" if t.mode == "dark" else "rgba(255,255,255,0.88)"
+    badge_stroke = "rgba(34,211,238,0.45)" if t.mode == "dark" else "rgba(2,132,199,0.42)"
+    scan_color = "#22D3EE" if t.mode == "dark" else "#0284C7"
+    scan_color2 = "#34D399" if t.mode == "dark" else "#059669"
+
+    content = f"""  <defs>
+    <linearGradient id="{u}-scanGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="{scan_color}" stop-opacity="0" />
+      <stop offset="50%" stop-color="{scan_color}" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="{scan_color2}" stop-opacity="0" />
     </linearGradient>
 
-    <!-- Exact Sp Logo Gradients -->
+    <!-- Exact canonical Sp orbital logo gradients (verbatim from logo.svg) -->
     <linearGradient id="blueShade" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#0284c7" />
       <stop offset="100%" stop-color="#06b6d4" />
@@ -129,39 +229,22 @@ def build_profile_svg(output_path: str = os.path.join("assets", "profile.svg")) 
       <stop offset="50%" stop-color="#10b981" />
       <stop offset="100%" stop-color="#f59e0b" />
     </linearGradient>
-    <clipPath id="mainOvalClip">
+    <clipPath id="{u}-mainOvalClip">
       <ellipse cx="250" cy="215" rx="230" ry="152" transform="rotate(14 250 215)" />
     </clipPath>
-
-    <!-- Viewport Glow & Clip -->
-    <filter id="glow3" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="3" />
-    </filter>
-    <filter id="txtGlow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="0.9" result="b" />
-      <feMerge>
-        <feMergeNode in="b" />
-        <feMergeNode in="SourceGraphic" />
-      </feMerge>
-    </filter>
-    <clipPath id="visualClip">
+    <clipPath id="{u}-visualClip">
       <rect x="36" y="84" width="400" height="512" rx="10" />
     </clipPath>
+    <rect id="{u}-tvlight" width="3.5" height="3.5" rx="1.2" fill="{t.cyan}" />
+  </defs>
 
-    <!-- Transition Particle Node -->
-    <rect id="tvlight" width="3" height="3" rx="1" fill="#22D3EE" />
-  </defs>"""
-
-    content = f"""{extra_defs}
     <!-- Left Panel: VISUAL.MAP -->
-    <text x="38" y="74" font-size="10" letter-spacing="3" fill="#64748B">VISUAL.MAP</text>
-    <rect x="36" y="84" width="400" height="512" rx="10" fill="none" stroke="#22D3EE" stroke-width="2" opacity="0.52" filter="url(#glow3)" />
-    <rect x="36" y="84" width="400" height="512" rx="10" fill="#04070F" stroke="rgba(34,211,238,0.40)" />
+    <text x="38" y="74" font-size="10" letter-spacing="3" fill="{t.text_muted}">VISUAL.MAP</text>
+    <rect x="36" y="84" width="400" height="512" rx="10" fill="{t.tile_bg}" stroke="{t.cyan}" stroke-opacity="0.38" stroke-width="1.2" />
 
-    <!-- Clipped Visual Viewport -->
-    <g clip-path="url(#visualClip)">
-      <!-- Subtle Cyan Grid Lines -->
-      <g stroke="rgba(34,211,238,0.07)" stroke-width="1">
+    <g clip-path="url(#{u}-visualClip)">
+      <!-- Subtle Blueprint Grid -->
+      <g stroke="{t.grid_line}" stroke-width="1">
         <line x1="36" y1="169" x2="436" y2="169" />
         <line x1="36" y1="254" x2="436" y2="254" />
         <line x1="36" y1="340" x2="436" y2="340" />
@@ -173,20 +256,20 @@ def build_profile_svg(output_path: str = os.path.join("assets", "profile.svg")) 
         <line x1="356" y1="84" x2="356" y2="596" />
       </g>
 
-      <!-- VISUAL 1: Real Base64 Portrait Photo (homeIntroPicture.jpg) -->
+      <!-- VISUAL 1: Halftone Dot-Matrix Portrait (from homeIntroPicture.jpg) -->
       <g opacity="1">
         <animate attributeName="opacity" values="1;1;0;0;1" keyTimes="0.00;0.42;0.50;0.92;1.00" dur="14s" begin="2.0s" repeatCount="indefinite" />
-        <image href="{portrait_uri}" x="36" y="84" width="400" height="512" preserveAspectRatio="xMidYMid slice" />
-        <rect x="36" y="84" width="400" height="512" fill="rgba(4,7,15,0.18)" />
-        <rect x="48" y="556" width="186" height="24" rx="4" fill="rgba(4,7,15,0.78)" stroke="rgba(34,211,238,0.40)" stroke-width="1" />
-        <text x="60" y="572" font-size="10" letter-spacing="2" fill="#22D3EE">ID // SAYANTAN.PACHAL</text>
+        {portrait_dots}
+        <rect x="48" y="556" width="192" height="24" rx="4" fill="{badge_bg}" stroke="{badge_stroke}" stroke-width="1" />
+        <text x="60" y="572" font-size="10" letter-spacing="2" fill="{t.cyan}">ID // SAYANTAN.PACHAL</text>
       </g>
 
-      <!-- VISUAL 2: Exact Verbatim "Sp" Orbital Logo -->
+      <!-- VISUAL 2: Exact Multi-Gradient Sp Orbital Logo over Radial Dot-Matrix Halo -->
       <g opacity="0">
         <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0.00;0.42;0.50;0.92;1.00" dur="14s" begin="2.0s" repeatCount="indefinite" />
+        {halo_dots}
         <svg x="46" y="170" width="380" height="320" viewBox="0 0 500 420">
-          <g clip-path="url(#mainOvalClip)">
+          <g clip-path="url(#{u}-mainOvalClip)">
             <rect x="-50" y="-50" width="600" height="265" transform="rotate(-35 255 210)" fill="url(#blueShade)" />
             <rect x="-50" y="210" width="600" height="300" transform="rotate(-35 255 210)" fill="url(#orangeToYellow)" />
             <ellipse cx="255" cy="210" rx="225" ry="132" transform="rotate(-35 255 210)" fill="url(#blueToGreen)" stroke="#050b14" stroke-width="2" stroke-opacity="0.25" />
@@ -197,118 +280,125 @@ def build_profile_svg(output_path: str = os.path.join("assets", "profile.svg")) 
           <path d="M 0 -38 Q 3 -7 38 0 Q 3 7 0 38 Q -3 7 -38 0 Q -3 -7 0 -38 Z" transform="translate(62, 336)" fill="url(#blueToGreen)" stroke="#050b14" stroke-width="2.5" />
           <text x="252" y="262" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="175" font-weight="500" fill="#050b14" letter-spacing="-2">Sp</text>
         </svg>
-        <text x="236" y="572" text-anchor="middle" font-size="10" letter-spacing="2.5" fill="#34D399" opacity="0.9">ORION // CORE.IDENTITY</text>
+        <text x="236" y="572" text-anchor="middle" font-size="10" letter-spacing="2.5" fill="{t.emerald}">ORION // CORE.IDENTITY</text>
       </g>
 
-      <!-- 6 Transition Particles -->
+      <!-- Floating Transition Particle Dots -->
       <g opacity="0">
-        <animate attributeName="opacity" values="0;0.85;0;0;0.85;0" keyTimes="0.00;0.46;0.54;0.88;0.96;1.00" dur="14s" begin="2.0s" repeatCount="indefinite" />
-        <use href="#tvlight" x="110" y="180" />
-        <use href="#tvlight" x="340" y="210" />
-        <use href="#tvlight" x="150" y="420" />
-        <use href="#tvlight" x="310" y="450" />
-        <use href="#tvlight" x="236" y="140" />
-        <use href="#tvlight" x="236" y="510" />
+        <animate attributeName="opacity" values="0;0.9;0;0;0.9;0" keyTimes="0.00;0.46;0.54;0.88;0.96;1.00" dur="14s" begin="2.0s" repeatCount="indefinite" />
+        <use href="#{u}-tvlight" x="110" y="180" />
+        <use href="#{u}-tvlight" x="340" y="210" />
+        <use href="#{u}-tvlight" x="150" y="420" />
+        <use href="#{u}-tvlight" x="310" y="450" />
+        <use href="#{u}-tvlight" x="236" y="140" />
+        <use href="#{u}-tvlight" x="236" y="510" />
       </g>
 
-      <!-- Animated Cyber Scanline -->
-      <rect x="36" y="84" width="400" height="60" fill="url(#scanGrad)">
-        <animateTransform attributeName="transform" type="translate" values="0 -60; 0 512; 0 -60" dur="7s" repeatCount="indefinite" />
+      <!-- Subtle Scanline Sweep -->
+      <rect x="36" y="84" width="400" height="58" fill="url(#{u}-scanGrad)">
+        <animateTransform attributeName="transform" type="translate" values="0 -58; 0 512; 0 -58" dur="7s" repeatCount="indefinite" />
       </rect>
     </g>
 
     <!-- Corner HUD Brackets -->
-    <path d="M 50 84 L 36 84 L 36 98" fill="none" stroke="#22D3EE" stroke-width="2" opacity="0.85" />
-    <path d="M 422 84 L 436 84 L 436 98" fill="none" stroke="#22D3EE" stroke-width="2" opacity="0.85" />
-    <path d="M 50 596 L 36 596 L 36 582" fill="none" stroke="#22D3EE" stroke-width="2" opacity="0.85" />
-    <path d="M 422 596 L 436 596 L 436 582" fill="none" stroke="#22D3EE" stroke-width="2" opacity="0.85" />
+    <g fill="none" stroke="{t.cyan}" stroke-width="2" opacity="0.82">
+      <path d="M 50 84 L 36 84 L 36 98" />
+      <path d="M 422 84 L 436 84 L 436 98" />
+      <path d="M 50 596 L 36 596 L 36 582" />
+      <path d="M 422 596 L 436 596 L 436 582" />
+    </g>
 
     <!-- Right Panel: SYSTEM.INFO Header -->
-    <text x="470" y="106" font-size="13" letter-spacing="2" fill="#22D3EE" filter="url(#txtGlow)">SYSTEM.INFO</text>
-    <line x1="572" y1="102" x2="1062" y2="102" stroke="rgba(148,163,184,0.16)" />
-    <text x="1125" y="106" text-anchor="end" font-size="12" fill="#34D399" font-weight="700">
-      <tspan class="live-dot">&#x25CF;</tspan> LIVE
-    </text>
+{theme.section_header(470, 106, "SYSTEM.INFO", right_x=1125, status_label="LIVE", mode=t.mode)}
+    <line x1="572" y1="102" x2="1055" y2="102" stroke="{t.divider}" />
 
     <!-- Email Highlight Pill -->
-    <a href="mailto:pachalsayantan@gmail.com" target="_blank" rel="noopener noreferrer">
-      <rect x="470" y="122" width="225" height="22" rx="4" fill="rgba(37,99,235,0.22)" stroke="rgba(96,165,250,0.35)" stroke-width="1" />
-      <text x="479" y="137" font-size="13.5" font-weight="700" fill="#60A5FA">pachalsayantan@gmail.com</text>
+    <a href="mailto:pachalsayantan@gmail.com" target="_blank">
+      <rect x="470" y="122" width="225" height="22" rx="4" fill="{pill_bg}" stroke="{pill_stroke}" stroke-width="1" />
+      <text x="479" y="137" font-size="13.5" font-weight="700" fill="{pill_text}">pachalsayantan@gmail.com</text>
     </a>
-    <line x1="705" y1="133" x2="1125" y2="133" stroke="rgba(148,163,184,0.16)" />
+    <line x1="705" y1="133" x2="1125" y2="133" stroke="{t.divider}" />
 
-    <!-- SYSTEM.INFO Rows (immediately readable opacity="1") -->
+    <!-- Spec Rows -->
 {chr(10).join(spec_lines)}
 
     <!-- Contact Section Divider -->
-    <text x="470" y="464" font-size="13.5" fill="#94A3B8">- Contact</text>
-    <line x1="554" y1="460" x2="1125" y2="460" stroke="rgba(148,163,184,0.24)" stroke-width="1" />
+    <text x="470" y="464" font-size="13.5" fill="{t.text_secondary}">- Contact</text>
+    <line x1="554" y1="460" x2="1125" y2="460" stroke="{t.divider}" stroke-width="1" />
 
-    <!-- Contact Grid Rows (clickable, immediately readable) -->
+    <!-- Contact Grid Rows -->
 {chr(10).join(contact_lines)}
 
-    <!-- Footer Prompt (28px below Grid.Instagram, 32px above bottom edge) -->
-    <text x="470" y="598" font-size="13.5" fill="#94A3B8">&#x25B8; More about me and projects below in README &#x2193; <tspan fill="#22D3EE">&#x2588;<animate attributeName="fill-opacity" values="1;0;1" dur="1s" repeatCount="indefinite" /></tspan></text>"""
+    <!-- Footer Prompt -->
+    <text x="470" y="598" font-size="13.5" fill="{t.text_secondary}">&#x25B8; More about me and projects below in README &#x2193; <tspan fill="{t.cyan}">&#x2588;<animate attributeName="fill-opacity" values="1;0;1" dur="1s" repeatCount="indefinite" /></tspan></text>"""
 
     svg = theme.window_frame(
-        uid="prof",
+        uid="profile",
         width=width,
         height=height,
         title="profile.exe",
         content=content,
         bar_h=46,
         rx=16,
-        aria_label="Sayantan Pachal — profile.exe",
+        aria_label=f"Sayantan Pachal — profile.exe ({t.mode})",
         animated_border=True,
+        mode=t.mode,
     )
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     with open(output_path, "w", encoding="utf-8") as f:
         f.write(svg)
 
 
-def build_tech_stack_svg(output_path: str = os.path.join("assets", "tech-stack.svg")) -> None:
-    """Single row of crisp monochrome silver/slate glass-styled tech stack chips."""
-    techs = [
-        ("Java", "Jv"),
-        ("C", "C"),
-        ("C++", "C++"),
-        ("Python", "Py"),
-        ("JavaScript", "JS"),
-        ("TypeScript", "TS"),
-        ("React", "Re"),
-        ("Three.js", "3D"),
-        ("Node.js", "Nd"),
-        ("Express", "ex"),
-        ("FastAPI", "FA"),
-        ("MongoDB", "Mg"),
-        ("Firebase", "Fb"),
-        ("Git", "Gt"),
-        ("GitHub", "GH"),
-    ]
-    chip_w, chip_h, gap = 42, 34, 9
-    total_w = len(techs) * chip_w + (len(techs) - 1) * gap + 24
-    total_h = 46
+# 15 recognizable monochrome vector brand marks (all inline <path>/<g>, viewBox 0 0 24 24)
+BRAND_ICONS: List[Tuple[str, str]] = [
+    ("Java", '<path d="M8.85 18.08s-.89.52.63.69c1.85.21 2.79.18 4.82-.2 0 0 .53.34 1.28.63-4.56 1.95-10.31-.11-6.73-1.12zm-.56-2.55s-1 .74.53.9c1.97.2 3.53.22 6.23-.3 0 0 .37.38.96.59-5.51 1.61-11.65.13-7.72-1.19zm4.1-4.3c1.13 1.3-.3 2.47-.3 2.47s2.86-1.48 1.55-3.33c-1.23-1.72-2.17-2.58 2.93-5.53 0 0-8.01 2-4.18 6.39zm6.27 8.46s.66.54-.73.96c-2.63.8-10.94 1.04-13.26.03-.83-.36.73-.86 1.22-.97.51-.11.8-.09.8-.09-.92-.65-5.97 1.27-2.56 1.82 9.28 1.5 16.92-.68 14.53-1.75zM9.28 12.88s-4.24 1.01-1.5 1.37c1.16.15 3.47.12 5.62-.06 1.76-.15 3.52-.46 3.52-.46s-.62.26-1.07.57c-4.32 1.14-12.66.61-10.26-.56 2.03-.98 3.69-.86 3.69-.86zm7.63 4.24c4.39-2.28 2.36-4.47.94-4.18-.35.07-.5.14-.5.14s.13-.2.38-.29c2.81-.99 4.97 2.91-.91 4.46 0 0 .07-.06.09-.13zM14.37 2s2.43 2.43-2.3 6.17c-3.79 3-.86 4.71-.01 6.66-2.21-1.99-3.83-3.75-2.74-5.38 1.6-2.4 6.02-3.56 5.05-7.45zM9.72 21.85c4.22.27 10.69-.15 10.84-2.14 0 0-.29.75-3.48 1.35-3.6.68-8.03.6-10.66.16 0 0 .54.45 3.3.63z"/>'),
+    ("C", '<path d="M12 2.2L3.5 7.1v9.8L12 21.8l8.5-4.9V7.1L12 2.2zm0 4.4c2.1 0 3.9 1.2 4.8 3l-2.3 1.3c-.4-.9-1.4-1.6-2.5-1.6-1.5 0-2.8 1.2-2.8 2.7s1.3 2.7 2.8 2.7c1.1 0 2.1-.6 2.5-1.6l2.3 1.3c-.9 1.8-2.7 3-4.8 3-3 0-5.5-2.4-5.5-5.4S9 6.6 12 6.6z"/>'),
+    ("C++", '<path d="M11.6 2.2L3.1 7.1v9.8l8.5 4.9 8.5-4.9v-3h-1.4v1.1h-1.1v-1.1h-1.1v-1.1h1.1v-1.1h1.1v1.1h1.4v-1.7h-1.4v-1.1h-1.1v1.1h-1.1v1.1h1.1v1.1h1.1v1.1h.3v-1.4l-8.5-4.9zM11.6 7c2 0 3.7 1.1 4.5 2.8l-2.1 1.2c-.4-.8-1.3-1.4-2.4-1.4-1.5 0-2.6 1.1-2.6 2.5s1.2 2.5 2.6 2.5c1.1 0 2-.6 2.4-1.4l2.1 1.2c-.8 1.7-2.5 2.8-4.5 2.8-2.8 0-5.1-2.2-5.1-5.1S8.8 7 11.6 7z"/><path d="M18.6 10.6h.8v1.1h1.1v.8h-1.1v1.1h-.8v-1.1h-1.1v-.8h1.1v-1.1zm3.1 0h.8v1.1h1.1v.8h-1.1v1.1h-.8v-1.1h-1.1v-.8h1.1v-1.1z"/>'),
+    ("Python", '<path d="M11.9 2C6.8 2 7.1 4.2 7.1 4.2v2.3h4.9v.7H5.1S2 6.8 2 11.9c0 5.1 2.7 4.9 2.7 4.9h1.6v-2.4s-.1-2.7 2.7-2.7h4.6s2.6.1 2.6-2.6V4.6S16.6 2 11.9 2zM9.4 3.6a.9.9 0 110 1.8.9.9 0 010-1.8zM12.1 22c5.1 0 4.8-2.2 4.8-2.2v-2.3h-4.9v-.7h6.9s3.1.4 3.1-4.7c0-5.1-2.7-4.9-2.7-4.9h-1.6v2.4s.1 2.7-2.7 2.7h-4.6s-2.6-.1-2.6 2.6v4.5S7.4 22 12.1 22zm2.5-1.6a.9.9 0 110-1.8.9.9 0 010 1.8z"/>'),
+    ("JavaScript", '<rect x="3" y="3" width="18" height="18" rx="2.5"/><text x="14.2" y="18.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10.2" font-weight="800" fill="{JS_CUTOUT}" letter-spacing="-0.4">JS</text>'),
+    ("TypeScript", '<path d="M3 3h18v18H3V3zm8.2 8.7h2.4v-.1-1.7H6.9v1.8h2.4V18h1.9v-6.3zm3.2 4.8c.4.8 1.3 1.6 3.1 1.6 1.9 0 3.1-1 3.1-2.6 0-1.5-.9-2.2-2.7-2.9l-.6-.2c-.9-.4-1.3-.6-1.3-1.1 0-.4.4-.8 1.1-.8.7 0 1.1.3 1.5.8l1.5-.9c-.6-1-1.6-1.5-3-1.5-1.8 0-3 1-3 2.5 0 1.4.8 2.2 2.5 2.9l.6.2c1 .4 1.4.7 1.4 1.2 0 .5-.5.9-1.3.9-1 0-1.6-.4-2-1.1l-1.4 1z"/>'),
+    ("React", '<circle cx="12" cy="12" r="2.1"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" fill="none" stroke="currentColor" stroke-width="1.3"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(60 12 12)" fill="none" stroke="currentColor" stroke-width="1.3"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(120 12 12)" fill="none" stroke="currentColor" stroke-width="1.3"/>'),
+    ("Three.js", '<path d="M12 2.5L21 19.5H3L12 2.5zm0 4.3L6.6 17h10.8L12 6.8zm0 3.4l2.7 5.2H9.3L12 10.2z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/>'),
+    ("Node.js", '<path d="M12 2.2L3.5 7.1v9.8L12 21.8l8.5-4.9V7.1L12 2.2zm0 2.3l6.5 3.7v7.5L12 19.5l-6.5-3.8V8.2L12 4.5z"/><text x="12" y="15.3" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="9.5" font-weight="800">N</text>'),
+    ("Express", '<path d="M16.9 17.5l2.8-3.8 2.8 3.8h-1.6l-1.2-1.7-1.2 1.7h-1.6zm-2.8-5.7l2.5 3.4-2.5 3.4h1.5l1.7-2.4 1.7 2.4h1.5l-2.5-3.4 2.5-3.4h-1.5l-1.7 2.4-1.7-2.4h-1.5zM2.2 12.1c0-2.6 1.7-4.5 4.2-4.5 2.6 0 4.1 2 4.1 4.8v.4H3.6c.1 1.6 1.2 2.7 2.9 2.7 1.1 0 2-.4 2.6-1.2l1.1.8c-.8 1-2.1 1.7-3.7 1.7-2.7 0-4.3-1.8-4.3-4.7zm1.5-.5H9c-.1-1.5-1.1-2.6-2.6-2.6-1.5 0-2.5 1-2.7 2.6z"/>'),
+    ("FastAPI", '<path d="M12 2a10 10 0 100 20 10 10 0 000-20zm-.8 16.2l.8-4.7H8.8L13 5.8l-.8 4.7h3.2l-4.2 7.7z"/>'),
+    ("MongoDB", '<path d="M12 2c-.1.4-.3 1-.7 1.6-1.2 1.7-3.9 4.5-3.9 8.7 0 4.4 2.7 7.1 4.1 8.1l.2 1.6h.6l.2-1.6c1.4-1 4.1-3.7 4.1-8.1 0-4.2-2.7-7-3.9-8.7-.4-.6-.6-1.2-.7-1.6zm-.3 16.5V7.9c0-.4.6-.4.6 0v10.6c-.1.1-.3.2-.3.2s-.2-.1-.3-.2z"/>'),
+    ("Firebase", '<path d="M5.2 16.7L7.6 3.2c.1-.5.8-.6 1-.1l2.7 5.2L5.2 16.7zm13.6 0L16.7 7.2c-.1-.5-.8-.6-1.1-.2L5.2 17.4l6.5 3.6c.4.2.9.2 1.3 0l5.8-4.3zm-6.1-7.8l-1.5-2.9L5.9 16.2l6.8-7.3z"/>'),
+    ("Git", '<path d="M21.6 11.2l-8.8-8.8c-.5-.5-1.2-.5-1.7 0L9.2 4.3l2.2 2.2c.5-.2 1.1-.1 1.5.3.4.4.5 1 .3 1.5l2.1 2.1c.5-.2 1.1-.1 1.5.3.6.6.6 1.5 0 2.1-.6.6-1.5.6-2.1 0-.4-.4-.5-1.1-.3-1.6l-2-2v5.2c.1.1.3.2.4.3.6.6.6 1.5 0 2.1-.6.6-1.5.6-2.1 0-.6-.6-.6-1.5 0-2.1.2-.2.4-.3.6-.4V9.1c-.2-.1-.4-.2-.6-.4-.4-.4-.5-1.1-.3-1.6L8.3 4.9 2.4 10.8c-.5.5-.5 1.2 0 1.7l8.8 8.8c.5.5 1.2.5 1.7 0l8.7-8.7c.5-.5.5-1.2 0-1.7z"/>'),
+    ("GitHub", '<path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-1.04-.01-1.89-2.78.62-3.37-1.21-3.37-1.21-.46-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.05 1.53 1.05.9 1.57 2.35 1.12 2.92.85.09-.66.35-1.12.63-1.37-2.22-.26-4.55-1.14-4.55-5.08 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.27 2.75 1.05a9.35 9.35 0 015 0c1.91-1.32 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.6.69.49A10.22 10.22 0 0022 12.26C22 6.58 17.52 2 12 2z"/>'),
+]
 
-    chips = []
-    for i, (label, glyph) in enumerate(techs):
-        x = 12 + i * (chip_w + gap)
+
+def build_tech_stack_svg(output_path: str, mode: str = "dark") -> None:
+    t = theme.get_theme(mode)
+    pill_w, pill_h, gap = 46, 44, 10
+    total_w = len(BRAND_ICONS) * pill_w + (len(BRAND_ICONS) - 1) * gap + 24
+    total_h = 56
+    icon_color = "#CBD5E1" if t.mode == "dark" else "#334155"
+
+    items: List[str] = []
+    for i, (label, svg_body) in enumerate(BRAND_ICONS):
+        x = 12 + i * (pill_w + gap)
         y = 6
-        chips.append(
+        ix = x + (pill_w - 22) / 2.0
+        iy = y + (pill_h - 22) / 2.0
+        body = svg_body.replace("{JS_CUTOUT}", t.pill_bg)
+        items.append(
             f'  <g>\n'
             f'    <title>{theme.esc(label)}</title>\n'
-            f'    <rect x="{x}" y="{y}" width="{chip_w}" height="{chip_h}" rx="7" '
-            f'fill="#121a26" stroke="#2c3a4f" stroke-width="1" />\n'
-            f'    <rect x="{x + 1}" y="{y + 1}" width="{chip_w - 2}" height="{chip_h / 2:.1f}" rx="6" '
-            f'fill="#ffffff" fill-opacity="0.03" />\n'
-            f'    <text x="{x + chip_w / 2:.1f}" y="{y + 21}" text-anchor="middle" '
-            f'font-family="{theme.FONT_MONO}" font-size="11.5" font-weight="700" fill="{theme.SILVER}">{theme.esc(glyph)}</text>\n'
+            f'    <rect x="{x}" y="{y}" width="{pill_w}" height="{pill_h}" rx="9" '
+            f'fill="{t.pill_bg}" stroke="{t.pill_border}" stroke-width="1" />\n'
+            f'    <rect x="{x + 1}" y="{y + 1}" width="{pill_w - 2}" height="{pill_h / 2:.1f}" rx="8" '
+            f'fill="#ffffff" fill-opacity="{"0.03" if t.mode == "dark" else "0.45"}" />\n'
+            f'    <svg x="{ix:.1f}" y="{iy:.1f}" width="22" height="22" viewBox="0 0 24 24" '
+            f'fill="{icon_color}" color="{icon_color}">{body}</svg>\n'
             f'  </g>'
         )
 
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{total_w}" height="{total_h}" '
-        f'viewBox="0 0 {total_w} {total_h}" role="img" aria-label="Tech Stack">\n'
-        + "\n".join(chips)
+        f'viewBox="0 0 {total_w} {total_h}" role="img" aria-label="Tech Stack ({t.mode})">\n'
+        + "\n".join(items)
         + "\n</svg>\n"
     )
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
@@ -324,16 +414,19 @@ def _build_pill_button(
     accent: str,
     bg_tint: str,
     icon_svg: str,
+    mode: str = "dark",
 ) -> None:
+    t = theme.get_theme(mode)
     height = 38
+    inner_sheen = "0.05" if t.mode == "dark" else "0.60"
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="{theme.esc(prefix)} {theme.esc(highlight)}">
   <rect x="0.75" y="0.75" width="{width - 1.5}" height="{height - 1.5}" rx="8"
-        fill="{bg_tint}" stroke="{accent}" stroke-opacity="0.45" stroke-width="1.1" />
+        fill="{bg_tint}" stroke="{accent}" stroke-opacity="0.48" stroke-width="1.15" />
   <rect x="1.5" y="1.5" width="{width - 3}" height="{height - 3}" rx="7"
-        fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="0.9" />
+        fill="none" stroke="#ffffff" stroke-opacity="{inner_sheen}" stroke-width="0.9" />
   {icon_svg}
   <text x="{width / 2 + 11:.1f}" y="23" text-anchor="middle" font-family="{theme.FONT_MONO}" font-size="11.5" letter-spacing="0.6">
-    <tspan fill="{theme.SILVER}" font-weight="600">{theme.esc(prefix)} </tspan>
+    <tspan fill="{t.silver}" font-weight="600">{theme.esc(prefix)} </tspan>
     <tspan fill="{accent}" font-weight="700">{theme.esc(highlight)}</tspan>
   </text>
 </svg>
@@ -343,47 +436,59 @@ def _build_pill_button(
         f.write(svg)
 
 
-def build_taskbar_buttons() -> None:
+def build_taskbar_buttons(mode: str = "dark") -> None:
+    t = theme.get_theme(mode)
+    if t.mode == "dark":
+        pf_bg, li_bg, em_bg = "#101d2b", "#111d30", "#0f2123"
+        li_acc = "#60a5fa"
+    else:
+        pf_bg, li_bg, em_bg = "#f0f9ff", "#eff6ff", "#ecfdf5"
+        li_acc = "#2563eb"
+
     _build_pill_button(
-        os.path.join("assets", "btn-portfolio.svg"),
+        os.path.join("assets", f"btn-portfolio-{t.mode}.svg"),
         width=286,
         prefix="PORTFOLIO:",
         highlight="SAYANTANPACHAL.ME",
-        accent=theme.CYAN,
-        bg_tint="#101d2b",
-        icon_svg=f'<polygon points="22,12 29,25 15,25" fill="{theme.SILVER}" />',
+        accent=t.cyan,
+        bg_tint=pf_bg,
+        icon_svg=f'<polygon points="22,12 29,25 15,25" fill="{t.silver}" />',
+        mode=t.mode,
     )
     _build_pill_button(
-        os.path.join("assets", "btn-linkedin.svg"),
+        os.path.join("assets", f"btn-linkedin-{t.mode}.svg"),
         width=252,
         prefix="LINKEDIN:",
         highlight="SAYANTAN PACHAL",
-        accent="#60a5fa",
-        bg_tint="#111d30",
+        accent=li_acc,
+        bg_tint=li_bg,
         icon_svg=(
-            f'<rect x="15" y="12" width="14" height="14" rx="2.5" fill="none" stroke="{theme.SILVER}" stroke-width="1.2" />'
-            f'<text x="22" y="23" text-anchor="middle" font-family="{theme.FONT_SANS}" font-size="10" font-weight="700" fill="{theme.SILVER}">in</text>'
+            f'<rect x="15" y="12" width="14" height="14" rx="2.5" fill="none" stroke="{t.silver}" stroke-width="1.2" />'
+            f'<text x="22" y="23" text-anchor="middle" font-family="{theme.FONT_SANS}" font-size="10" font-weight="700" fill="{t.silver}">in</text>'
         ),
+        mode=t.mode,
     )
     _build_pill_button(
-        os.path.join("assets", "btn-email.svg"),
+        os.path.join("assets", f"btn-email-{t.mode}.svg"),
         width=204,
         prefix="EMAIL:",
         highlight="CONTACT ME",
-        accent=theme.EMERALD,
-        bg_tint="#0f2123",
+        accent=t.emerald,
+        bg_tint=em_bg,
         icon_svg=(
-            f'<rect x="14" y="13" width="16" height="12" rx="2" fill="none" stroke="{theme.SILVER}" stroke-width="1.2" />'
-            f'<polyline points="14,14.5 22,20 30,14.5" fill="none" stroke="{theme.SILVER}" stroke-width="1.2" />'
+            f'<rect x="14" y="13" width="16" height="12" rx="2" fill="none" stroke="{t.silver}" stroke-width="1.2" />'
+            f'<polyline points="14,14.5 22,20 30,14.5" fill="none" stroke="{t.silver}" stroke-width="1.2" />'
         ),
+        mode=t.mode,
     )
 
 
 def main() -> None:
-    build_profile_svg()
-    build_tech_stack_svg()
-    build_taskbar_buttons()
-    print("Generated assets/profile.svg (with embedded homeIntroPicture.jpg & exact Sp logo), tech-stack.svg, and taskbar buttons.")
+    for mode in ("dark", "light"):
+        build_profile_svg(os.path.join("assets", f"profile-{mode}.svg"), mode=mode)
+        build_tech_stack_svg(os.path.join("assets", f"tech-stack-{mode}.svg"), mode=mode)
+        build_taskbar_buttons(mode=mode)
+    print("Generated paired dark/light profile, tech-stack, and taskbar button SVGs.")
 
 
 if __name__ == "__main__":

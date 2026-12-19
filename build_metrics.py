@@ -1,14 +1,16 @@
-"""Fetch live GitHub metrics via GraphQL and generate Windows glassmorphic `.exe` SVGs.
+"""Fetch live GitHub metrics via GraphQL and generate paired dark/light `.exe` SVGs.
 
-Generates:
-- assets/stats.svg    (metrics.exe  — GITHUB.METRICS • LIVE)
-- assets/streak.svg   (streak.exe   — STREAK.TELEMETRY • ACTIVE)
-- assets/langs.svg    (langs.exe    — LANG.DISTRIBUTION • SYNCED)
-- assets/activity.svg (activity.exe — CONTRIBUTION.CITY // SKYLINE • LIVE)
+Outputs in assets/:
+- stats-dark.svg    & stats-light.svg    (metrics.exe  — GITHUB.METRICS • LIVE)
+- streak-dark.svg   & streak-light.svg   (streak.exe   — STREAK.TELEMETRY • ACTIVE)
+- langs-dark.svg    & langs-light.svg    (langs.exe    — LANG.DISTRIBUTION • SYNCED)
+- activity-dark.svg & activity-light.svg (activity.exe — CONTRIBUTION.CITY // SKYLINE • LIVE)
 
 Preserves existing token precedence, HTTP 401 handling, fatal-vs-partial GraphQL
 error reporting, and required-field validation.
 """
+
+from __future__ import annotations
 
 import json
 import math
@@ -24,13 +26,13 @@ import theme
 USERNAME = "sayantan-pachal"
 TOKEN_ENV_VARS = ("GH_PAT", "METRICS_TOKEN", "GH_TOKEN", "GITHUB_TOKEN")
 
-# GraphQL Query (pullRequests and issues under user)
 query = """
 query($login: String!) {
   user(login: $login) {
     repositories(first: 100, isFork: false, ownerAffiliations: OWNER) {
       totalCount
       nodes {
+        stargazers { totalCount }
         languages(first: 10, orderBy: {field: SIZE, direction: DESC}) {
           edges { size node { name color } }
         }
@@ -50,34 +52,8 @@ query($login: String!) {
 }
 """
 
-<<<<<<< HEAD
-=======
-def fetch_public_star_count():
-    total_stars = 0
-    page = 1
-    while True:
-        req = urllib.request.Request(
-            f"https://api.github.com/users/{USERNAME}/repos?type=owner&per_page=100&page={page}",
-            headers={
-                "Accept": "application/vnd.github+json",
-                "User-Agent": "github-metrics-builder",
-            },
-        )
-        with urllib.request.urlopen(req, timeout=30) as response:
-            repositories = json.loads(response.read().decode())
-        if not isinstance(repositories, list):
-            raise RuntimeError("GitHub REST API returned an invalid repository list.")
-        total_stars += sum(
-            repo.get("stargazers_count", 0)
-            for repo in repositories
-            if isinstance(repo, dict) and not repo.get("fork", False)
-        )
-        if len(repositories) < 100:
-            return total_stars
-        page += 1
->>>>>>> e30ea5e95da643adbfc30377504d52696c462e80
 
-def fetch_data():
+def fetch_data() -> dict:
     token = None
     for env_var in TOKEN_ENV_VARS:
         token = os.environ.get(env_var)
@@ -171,6 +147,9 @@ def parse_graphql_payload(payload: dict) -> dict:
             if not isinstance(repo, dict):
                 missing.append(f"user.repositories.nodes.{index}")
                 continue
+            stargazers = repo.get("stargazers")
+            if not isinstance(stargazers, dict) or stargazers.get("totalCount") is None:
+                missing.append(f"user.repositories.nodes.{index}.stargazers.totalCount")
             languages = repo.get("languages")
             edges = languages.get("edges") if isinstance(languages, dict) else None
             if not isinstance(edges, list):
@@ -241,7 +220,7 @@ def parse_graphql_payload(payload: dict) -> dict:
             RuntimeWarning,
             stacklevel=2,
         )
-    return user, fetch_public_star_count()
+    return user
 
 
 def format_date_range(start_str: Optional[str], end_str: Optional[str]) -> str:
@@ -253,17 +232,10 @@ def format_date_range(start_str: Optional[str], end_str: Optional[str]) -> str:
         return f"{start.strftime('%b %d')} - {end.strftime('%b %d, %Y')}"
     return f"{start.strftime('%b %Y')} - {end.strftime('%b %Y')}"
 
-<<<<<<< HEAD
 
 def compute_rank(stars: int, commits: int, prs: int, issues: int, repos: int) -> Tuple[str, str, float]:
-    """Compute a transparent rank tier & ring fill fraction from live GitHub activity."""
-    score = (
-        stars * 4.0
-        + commits * 0.14
-        + prs * 1.4
-        + issues * 1.0
-        + repos * 1.2
-    )
+    """Compute rank tier & ring fill fraction from live GitHub activity."""
+    score = stars * 4.0 + commits * 0.14 + prs * 1.4 + issues * 1.0 + repos * 1.2
     if score >= 240:
         return "S+", "TOP 1%", 0.96
     if score >= 165:
@@ -285,53 +257,60 @@ def render_metrics_svg(
     total_prs: int,
     total_issues: int,
     total_repos: int,
+    mode: str = "dark",
 ) -> str:
-    width, height = 538, 196
-    uid = "met"
+    t = theme.get_theme(mode)
+    u = f"stats-{t.mode}"
+    width, height = 580, 270
     grade, rank_label, pct = compute_rank(
         total_stars, total_commits, total_prs, total_issues, total_repos
     )
-    r = 34
+    r = 42
     circ = 2 * math.pi * r
     dash = circ * pct
+    track_col = "#1e293b" if t.mode == "dark" else "#e2e8f0"
 
     rows = [
-        ("Stars Earned:", f"{total_stars:,}"),
-        ("Total Commits:", f"{total_commits:,}"),
-        ("Pull Requests:", f"{total_prs:,}"),
-        ("Issues Solved:", f"{total_issues:,}"),
-        ("Public Repos:", f"{total_repos:,}"),
+        ("Stars Earned", f"{total_stars:,}"),
+        ("Total Commits", f"{total_commits:,}"),
+        ("Pull Requests", f"{total_prs:,}"),
+        ("Issues Solved", f"{total_issues:,}"),
+        ("Public Repos", f"{total_repos:,}"),
     ]
     rows_svg = []
-    y = 104
+    y = 114
     for label, val in rows:
         rows_svg.append(
-            f'    <text x="26" y="{y}" class="mono" font-size="12" fill="{theme.TEXT_SECONDARY}">{theme.esc(label)}</text>'
-            f'<text x="286" y="{y}" text-anchor="end" class="mono" font-size="12.5" font-weight="700" fill="{theme.TEXT_PRIMARY}">{theme.esc(val)}</text>'
+            theme.dotted_leader_row(
+                28, 326, y, label, val, font_size=13, mode=t.mode, key_color=t.text_secondary
+            )
         )
-        y += 20
+        y += 29
 
-    cx, cy = 424, 118
-    content = f"""{theme.section_header(26, 70, "GITHUB.METRICS", status_label="LIVE", status_color=theme.EMERALD)}
+    cx, cy = 458, 160
+    content = f"""{theme.section_header(28, 68, "GITHUB.METRICS", right_x=width - 28, status_label="LIVE", mode=t.mode)}
+    <line x1="28" y1="78" x2="{width - 28}" y2="78" stroke="{t.divider}" />
 {chr(10).join(rows_svg)}
     <!-- Rank Gauge -->
+    <rect x="366" y="96" width="184" height="148" rx="10" fill="{t.inner_card_bg}" stroke="{t.border_outer}" stroke-width="1" />
     <g transform="translate({cx}, {cy})">
-      <circle cx="0" cy="0" r="{r + 6}" fill="{theme.CYAN}" fill-opacity="0.06" />
-      <circle cx="0" cy="0" r="{r}" fill="none" stroke="#1e293b" stroke-width="5.5" />
-      <circle cx="0" cy="0" r="{r}" fill="none" stroke="url(#{uid}-accent)" stroke-width="5.5"
+      <circle cx="0" cy="0" r="{r + 6}" fill="{t.cyan}" fill-opacity="0.06" />
+      <circle cx="0" cy="0" r="{r}" fill="none" stroke="{track_col}" stroke-width="6" />
+      <circle cx="0" cy="0" r="{r}" fill="none" stroke="url(#{u}-accent)" stroke-width="6"
               stroke-dasharray="{dash:.1f} {circ:.1f}" stroke-linecap="round"
-              transform="rotate(-90)" filter="url(#{uid}-softglow)" />
-      <text x="0" y="9" text-anchor="middle" class="sans" font-size="25" font-weight="800" fill="{theme.TEXT_PRIMARY}">{theme.esc(grade)}</text>
+              transform="rotate(-90)" filter="url(#{u}-softglow)" />
+      <text x="0" y="10" text-anchor="middle" class="sans" font-size="28" font-weight="800" fill="{t.text_primary}">{theme.esc(grade)}</text>
     </g>
-    <text x="{cx}" y="172" text-anchor="middle" class="mono" font-size="10" letter-spacing="1.2" fill="{theme.TEXT_SECONDARY}">RANK // {theme.esc(rank_label)}</text>"""
+    <text x="{cx}" y="228" text-anchor="middle" class="mono" font-size="10" letter-spacing="1.2" fill="{t.text_secondary}">RANK // {theme.esc(rank_label)}</text>"""
 
     return theme.window_frame(
-        uid=uid,
+        uid="stats",
         width=width,
         height=height,
         title="metrics.exe",
         content=content,
-        aria_label="Sayantan Pachal — metrics.exe",
+        aria_label=f"Sayantan Pachal — metrics.exe ({t.mode})",
+        mode=t.mode,
     )
 
 
@@ -341,56 +320,63 @@ def render_streak_svg(
     current_streak: int,
     longest_streak: int,
     longest_range: str,
+    mode: str = "dark",
 ) -> str:
-    width, height = 538, 196
-    uid = "strk"
-    r = 25
+    t = theme.get_theme(mode)
+    u = f"streak-{t.mode}"
+    width, height = 580, 270
+    r = 32
     circ = 2 * math.pi * r
     ratio = min(1.0, current_streak / max(1, longest_streak, 7))
     dash = circ * max(0.18 if current_streak > 0 else 0.0, ratio)
+    track_col = "#1e293b" if t.mode == "dark" else "#e2e8f0"
 
-    # Three inner framed stat blocks
-    bx1, bx2, bx3 = 22, 192, 362
-    bw, by, bh = 154, 86, 88
+    bx1, bx2, bx3 = 26, 208, 390
+    bw, by, bh = 164, 98, 142
 
-    content = f"""{theme.section_header(24, 70, "STREAK.TELEMETRY", status_label="ACTIVE", status_color=theme.EMERALD)}
-    <!-- Block 1: Total Contributions -->
-    <rect x="{bx1}" y="{by}" width="{bw}" height="{bh}" rx="9" fill="{theme.INNER_CARD_BG}" stroke="{theme.BORDER_OUTER}" stroke-width="1" />
-    <text x="{bx1 + bw / 2:.1f}" y="{by + 22}" text-anchor="middle" class="mono" font-size="9.5" letter-spacing="1" fill="{theme.TEXT_SECONDARY}">TOTAL CONTRIB</text>
-    <text x="{bx1 + bw / 2:.1f}" y="{by + 53}" text-anchor="middle" class="sans" font-size="24" font-weight="700" fill="{theme.TEXT_PRIMARY}">{total_contribs:,}</text>
-    <text x="{bx1 + bw / 2:.1f}" y="{by + 74}" text-anchor="middle" class="mono" font-size="9.5" fill="{theme.TEXT_MUTED}">{theme.esc(contrib_range)}</text>
+    content = f"""{theme.section_header(26, 68, "STREAK.TELEMETRY", right_x=width - 26, status_label="ACTIVE", mode=t.mode)}
+    <line x1="26" y1="78" x2="{width - 26}" y2="78" stroke="{t.divider}" />
 
-    <!-- Block 2: Current Streak -->
-    <rect x="{bx2}" y="{by}" width="{bw}" height="{bh}" rx="9" fill="{theme.INNER_CARD_BG}" stroke="{theme.CYAN}" stroke-opacity="0.38" stroke-width="1" />
-    <text x="{bx2 + bw / 2:.1f}" y="{by + 18}" text-anchor="middle" class="mono" font-size="9.5" letter-spacing="1" fill="{theme.TEXT_SECONDARY}">CURRENT STREAK</text>
-    <g transform="translate({bx2 + bw / 2:.1f}, {by + 52})">
-      <circle cx="0" cy="0" r="{r}" fill="none" stroke="#1e293b" stroke-width="4.5" />
-      <circle cx="0" cy="0" r="{r}" fill="none" stroke="{theme.EMERALD}" stroke-width="4.5"
+    <!-- Tile 1: Total Contributions -->
+    <rect x="{bx1}" y="{by}" width="{bw}" height="{bh}" rx="10" fill="{t.inner_card_bg}" stroke="{t.border_outer}" stroke-width="1" />
+    <text x="{bx1 + bw / 2:.1f}" y="{by + 30}" text-anchor="middle" class="mono" font-size="10" letter-spacing="1" fill="{t.text_secondary}">TOTAL CONTRIB</text>
+    <text x="{bx1 + bw / 2:.1f}" y="{by + 78}" text-anchor="middle" class="sans" font-size="30" font-weight="700" fill="{t.text_primary}">{total_contribs:,}</text>
+    <text x="{bx1 + bw / 2:.1f}" y="{by + 114}" text-anchor="middle" class="mono" font-size="10" fill="{t.text_muted}">{theme.esc(contrib_range)}</text>
+
+    <!-- Tile 2: Current Streak -->
+    <rect x="{bx2}" y="{by}" width="{bw}" height="{bh}" rx="10" fill="{t.inner_card_bg}" stroke="{t.cyan}" stroke-opacity="0.42" stroke-width="1.1" />
+    <text x="{bx2 + bw / 2:.1f}" y="{by + 26}" text-anchor="middle" class="mono" font-size="10" letter-spacing="1" fill="{t.text_secondary}">CURRENT STREAK</text>
+    <g transform="translate({bx2 + bw / 2:.1f}, {by + 82})">
+      <circle cx="0" cy="0" r="{r}" fill="none" stroke="{track_col}" stroke-width="5.5" />
+      <circle cx="0" cy="0" r="{r}" fill="none" stroke="{t.emerald}" stroke-width="5.5"
               stroke-dasharray="{dash:.1f} {circ:.1f}" stroke-linecap="round"
-              transform="rotate(-90)" filter="url(#{uid}-softglow)" />
-      <text x="0" y="7" text-anchor="middle" class="sans" font-size="21" font-weight="700" fill="{theme.TEXT_PRIMARY}">{current_streak}</text>
+              transform="rotate(-90)" filter="url(#{u}-softglow)" />
+      <text x="0" y="9" text-anchor="middle" class="sans" font-size="25" font-weight="700" fill="{t.text_primary}">{current_streak}</text>
     </g>
 
-    <!-- Block 3: Longest Streak -->
-    <rect x="{bx3}" y="{by}" width="{bw}" height="{bh}" rx="9" fill="{theme.INNER_CARD_BG}" stroke="{theme.BORDER_OUTER}" stroke-width="1" />
-    <text x="{bx3 + bw / 2:.1f}" y="{by + 22}" text-anchor="middle" class="mono" font-size="9.5" letter-spacing="1" fill="{theme.TEXT_SECONDARY}">LONGEST STREAK</text>
-    <text x="{bx3 + bw / 2:.1f}" y="{by + 53}" text-anchor="middle" class="sans" font-size="24" font-weight="700" fill="{theme.TEXT_PRIMARY}">{longest_streak}</text>
-    <text x="{bx3 + bw / 2:.1f}" y="{by + 74}" text-anchor="middle" class="mono" font-size="9" fill="{theme.TEXT_MUTED}">{theme.esc(longest_range)}</text>"""
+    <!-- Tile 3: Longest Streak -->
+    <rect x="{bx3}" y="{by}" width="{bw}" height="{bh}" rx="10" fill="{t.inner_card_bg}" stroke="{t.border_outer}" stroke-width="1" />
+    <text x="{bx3 + bw / 2:.1f}" y="{by + 30}" text-anchor="middle" class="mono" font-size="10" letter-spacing="1" fill="{t.text_secondary}">LONGEST STREAK</text>
+    <text x="{bx3 + bw / 2:.1f}" y="{by + 78}" text-anchor="middle" class="sans" font-size="30" font-weight="700" fill="{t.text_primary}">{longest_streak}</text>
+    <text x="{bx3 + bw / 2:.1f}" y="{by + 114}" text-anchor="middle" class="mono" font-size="9.5" fill="{t.text_muted}">{theme.esc(longest_range)}</text>"""
 
     return theme.window_frame(
-        uid=uid,
+        uid="streak",
         width=width,
         height=height,
         title="streak.exe",
         content=content,
-        aria_label="Sayantan Pachal — streak.exe",
+        aria_label=f"Sayantan Pachal — streak.exe ({t.mode})",
+        mode=t.mode,
     )
 
 
-def render_langs_svg(sorted_langs: List[Tuple[str, dict]], total_size: int) -> str:
-    width, height = 1100, 148
-    uid = "lng"
-    bar_x, bar_y, bar_w, bar_h = 26, 86, width - 52, 14
+def render_langs_svg(sorted_langs: List[Tuple[str, dict]], total_size: int, mode: str = "dark") -> str:
+    t = theme.get_theme(mode)
+    u = f"langs-{t.mode}"
+    width, height = 1180, 168
+    bar_x, bar_y, bar_w, bar_h = 28, 92, width - 56, 14
+    track_col = "#172233" if t.mode == "dark" else "#e2e8f0"
 
     segments = []
     legend = []
@@ -408,61 +394,73 @@ def render_langs_svg(sorted_langs: List[Tuple[str, dict]], total_size: int) -> s
             curr_x += seg_w
 
         pct_str = f"{pct:.1f}%" if pct >= 0.1 else "<0.1%"
+        entry_w = max(145.0, len(name) * 8.0 + 88.0)
+        if lx + entry_w > width - 24:
+            break
         legend.append(
-            f'    <circle cx="{lx + 5:.1f}" cy="121" r="4.2" fill="{theme.esc(color)}" />'
-            f'<text x="{lx + 15:.1f}" y="125" class="mono" font-size="11.5">'
-            f'<tspan fill="{theme.TEXT_PRIMARY}" font-weight="600">{theme.esc(name)} </tspan>'
-            f'<tspan fill="{theme.TEXT_SECONDARY}">{pct_str}</tspan></text>'
+            f'    <circle cx="{lx + 5:.1f}" cy="133" r="4.5" fill="{theme.esc(color)}" />'
+            f'<text x="{lx + 16:.1f}" y="137" class="mono" font-size="12">'
+            f'<tspan fill="{t.text_primary}" font-weight="600">{theme.esc(name)} </tspan>'
+            f'<tspan fill="{t.text_secondary}">{pct_str}</tspan></text>'
         )
-        lx += max(125.0, len(name) * 7.8 + 78.0)
+        lx += entry_w
 
     if not sorted_langs:
         legend.append(
-            f'    <text x="{bar_x}" y="125" class="mono" font-size="11.5" fill="{theme.TEXT_MUTED}">No language data available</text>'
+            f'    <text x="{bar_x}" y="137" class="mono" font-size="12" fill="{t.text_muted}">No language data available</text>'
         )
 
     content = f"""  <defs>
-    <clipPath id="lng-barclip">
-      <rect x="{bar_x}" y="{bar_y}" width="{bar_w}" height="{bar_h}" rx="7" />
+    <clipPath id="{u}-barclip">
+      <rect x="{bar_x}" y="{bar_y}" width="{bar_w}" height="{bar_h}" rx="6" />
     </clipPath>
   </defs>
-{theme.section_header(26, 68, "LANG.DISTRIBUTION", status_label="SYNCED", status_color=theme.CYAN)}
-    <rect x="{bar_x}" y="{bar_y}" width="{bar_w}" height="{bar_h}" rx="7" fill="#172233" />
-    <g clip-path="url(#lng-barclip)">
+{theme.section_header(28, 70, "LANG.DISTRIBUTION", right_x=width - 28, status_label="SYNCED", status_color=t.cyan, mode=t.mode)}
+    <rect x="{bar_x}" y="{bar_y}" width="{bar_w}" height="{bar_h}" rx="6" fill="{track_col}" />
+    <g clip-path="url(#{u}-barclip)">
 {chr(10).join(segments)}
     </g>
-    <rect x="{bar_x}" y="{bar_y}" width="{bar_w}" height="{bar_h}" rx="7"
-          fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
+    <rect x="{bar_x}" y="{bar_y}" width="{bar_w}" height="{bar_h}" rx="6"
+          fill="none" stroke="{t.divider}" stroke-width="1" />
 {chr(10).join(legend)}"""
 
     return theme.window_frame(
-        uid=uid,
+        uid="langs",
         width=width,
         height=height,
         title="langs.exe",
         content=content,
-        aria_label="Sayantan Pachal — langs.exe",
+        aria_label=f"Sayantan Pachal — langs.exe ({t.mode})",
+        mode=t.mode,
     )
 
 
-def _iso_color(level: int) -> Tuple[str, str, str]:
-    """Return (top_face, left_face, right_face) hex colors for intensity level 0..4."""
-    palette = {
-        0: ("#152030", "#0f1824", "#0b121c"),
-        1: ("#0e4a5e", "#0a3646", "#072834"),
-        2: ("#0d7a8c", "#0a5c6b", "#07434f"),
-        3: ("#18b9b5", "#118e8b", "#0b6968"),
-        4: ("#3ef0cf", "#16b89e", "#0e8a77"),
-    }
-    return palette[max(0, min(4, level))]
+def _skyline_palette(level: int, mode: str) -> Tuple[str, str, str]:
+    """Return (top_face, front_face, right_face) shaded colors for tier 0..4."""
+    if mode == "dark":
+        ramp = {
+            0: ("#152030", "#0f1724", "#0b111b"),
+            1: ("#0e7490", "#0e4b5c", "#083344"),
+            2: ("#22d3ee", "#0891b2", "#0e7490"),
+            3: ("#67e8f9", "#22d3ee", "#0891b2"),
+            4: ("#6ee7b7", "#34d399", "#059669"),
+        }
+    else:
+        ramp = {
+            0: ("#e2e8f0", "#cbd5e1", "#cbd5e1"),
+            1: ("#bae6fd", "#7dd3fc", "#38bdf8"),
+            2: ("#38bdf8", "#0ea5e9", "#0284c7"),
+            3: ("#0284c7", "#0369a1", "#075985"),
+            4: ("#10b981", "#059669", "#047857"),
+        }
+    return ramp[max(0, min(4, level))]
 
 
-def render_activity_svg(weeks: List[dict], total_contribs: int) -> str:
-    """Render activity.exe: 3D isometric glowing cyan-emerald contribution cityscape."""
-    width, height = 1100, 224
-    uid = "act"
+def render_activity_svg(weeks: List[dict], total_contribs: int, mode: str = "dark") -> str:
+    """Render 3D isometric skyscraper contribution city (1180x320)."""
+    t = theme.get_theme(mode)
+    width, height = 1180, 320
 
-    num_weeks = max(1, len(weeks))
     max_count = 0
     week_totals: List[int] = []
     for week in weeks:
@@ -473,45 +471,34 @@ def render_activity_svg(weeks: List[dict], total_contribs: int) -> str:
             wt += c
         week_totals.append(wt)
 
-    # Isometric grid geometry centered comfortably inside the window
-    tile_w = 17.6
-    tile_h = 8.8
-    # Skew gently horizontally so 53 weeks span ~960px cleanly
-    step_x = 17.6
-    step_y = 7.4
-    origin_x = 70.0
-    origin_y = 122.0
-    max_building_h = 62.0
+    # Exact verified isometric projection (fits symmetrically in 1180x320)
+    ox, oy = 173.0, 176.0
+    ux, uy = 17.2, 0.0
+    vx, vy = -11.0, 10.5
+    px, py = 13.8, 0.0
+    qx, qy = -8.8, 8.4
+    max_h = 92.0
 
-    # Draw back-to-front (week 0..N-1, day 0..6) for proper isometric occlusion
+    tile_stroke = "rgba(30,41,59,0.55)" if t.mode == "dark" else "rgba(148,163,184,0.45)"
+    win_color = "#ecfeff" if t.mode == "dark" else "#ffffff"
     shapes: List[str] = []
-    month_labels: List[Tuple[str, float]] = []
-    seen_months = set()
 
-    for wi, week in enumerate(weeks):
-        days = week.get("contributionDays", [])
-        if days:
-            first_date = days[0].get("date", "")
-            if len(first_date) >= 7:
-                ym = first_date[:7]
-                if ym not in seen_months:
-                    seen_months.add(ym)
-                    try:
-                        ml = datetime.strptime(first_date, "%Y-%m-%d").strftime("%b")
-                        mx = origin_x + wi * step_x + 3.5 * (tile_w * 0.42)
-                        month_labels.append((ml, mx))
-                    except ValueError:
-                        pass
+    # Exact painter's algorithm for vx < 0, ux > 0
+    for d in range(7):
+        for w in range(len(weeks)):
+            days = weeks[w].get("contributionDays", [])
+            count = int(days[d].get("contributionCount", 0)) if d < len(days) else 0
 
-        for di, day in enumerate(days[:7]):
-            count = int(day.get("contributionCount", 0))
-            # Project (wi, di) onto slightly tilted isometric floor
-            bx = origin_x + wi * step_x + (di - 3) * (tile_w * 0.36)
-            by = origin_y + (di - 3) * step_y + math.sin(wi * 0.08) * 1.4
+            gx = ox + w * ux + d * vx
+            gy = oy + w * uy + d * vy
+            ax, ay = gx, gy
+            bx, by = gx + px, gy + py
+            cx, cy = gx + px + qx, gy + py + qy
+            dx, dy = gx + qx, gy + qy
 
             if count <= 0:
                 level = 0
-                bh = 0.0
+                h = 0.0
             else:
                 ratio = count / max(1, max_count)
                 if ratio <= 0.22:
@@ -522,105 +509,116 @@ def render_activity_svg(weeks: List[dict], total_contribs: int) -> str:
                     level = 3
                 else:
                     level = 4
-                bh = 4.5 + (ratio ** 0.72) * max_building_h
+                h = max(5.0, (ratio ** 0.72) * max_h)
 
-            top_c, left_c, right_c = _iso_color(level)
-            hw = tile_w * 0.40
-            hh = tile_h * 0.36
+            top_c, front_c, right_c = _skyline_palette(level, t.mode)
 
-            if bh <= 0.1:
-                pts = (
-                    f"{bx:.1f},{by - hh:.1f} "
-                    f"{bx + hw:.1f},{by:.1f} "
-                    f"{bx:.1f},{by + hh:.1f} "
-                    f"{bx - hw:.1f},{by:.1f}"
-                )
+            if h <= 0.0:
+                pts = f"{ax:.1f},{ay:.1f} {bx:.1f},{by:.1f} {cx:.1f},{cy:.1f} {dx:.1f},{dy:.1f}"
                 shapes.append(
-                    f'<polygon points="{pts}" fill="{top_c}" fill-opacity="0.72" '
-                    f'stroke="#1c2a3e" stroke-width="0.45" />'
+                    f'<polygon points="{pts}" fill="{top_c}" stroke="{tile_stroke}" stroke-width="0.5" />'
                 )
             else:
-                # Top face
                 t_pts = (
-                    f"{bx:.1f},{by - bh - hh:.1f} "
-                    f"{bx + hw:.1f},{by - bh:.1f} "
-                    f"{bx:.1f},{by - bh + hh:.1f} "
-                    f"{bx - hw:.1f},{by - bh:.1f}"
+                    f"{ax:.1f},{ay - h:.1f} {bx:.1f},{by - h:.1f} "
+                    f"{cx:.1f},{cy - h:.1f} {dx:.1f},{dy - h:.1f}"
                 )
-                # Left face
-                l_pts = (
-                    f"{bx - hw:.1f},{by - bh:.1f} "
-                    f"{bx:.1f},{by - bh + hh:.1f} "
-                    f"{bx:.1f},{by + hh:.1f} "
-                    f"{bx - hw:.1f},{by:.1f}"
+                f_pts = (
+                    f"{dx:.1f},{dy:.1f} {cx:.1f},{cy:.1f} "
+                    f"{cx:.1f},{cy - h:.1f} {dx:.1f},{dy - h:.1f}"
                 )
-                # Right face
                 r_pts = (
-                    f"{bx:.1f},{by - bh + hh:.1f} "
-                    f"{bx + hw:.1f},{by - bh:.1f} "
-                    f"{bx + hw:.1f},{by:.1f} "
-                    f"{bx:.1f},{by + hh:.1f}"
+                    f"{cx:.1f},{cy:.1f} {bx:.1f},{by:.1f} "
+                    f"{bx:.1f},{by - h:.1f} {cx:.1f},{cy - h:.1f}"
                 )
                 shapes.append(
-                    f'<polygon points="{l_pts}" fill="{left_c}" />'
+                    f'<polygon points="{f_pts}" fill="{front_c}" />'
                     f'<polygon points="{r_pts}" fill="{right_c}" />'
                     f'<polygon points="{t_pts}" fill="{top_c}" />'
                 )
+                # Faint glowing window accent lines on taller towers (h >= 34)
+                if h >= 34.0:
+                    num_lines = 4 if h >= 72.0 else (3 if h >= 52.0 else 2)
+                    for li in range(1, num_lines + 1):
+                        wy = dy - h * (li / (num_lines + 1))
+                        shapes.append(
+                            f'<line x1="{dx + 1.8:.1f}" y1="{wy:.1f}" x2="{cx - 1.8:.1f}" y2="{wy:.1f}" '
+                            f'stroke="{win_color}" stroke-opacity="0.32" stroke-width="0.9" stroke-linecap="round" />'
+                        )
 
-    # Trim month labels if more than 12 appear (rolling 53 weeks)
+    # Dynamic month labels derived from actual week dates along y=267
+    month_labels: List[Tuple[str, float]] = []
+    seen_months = set()
+    for w, week in enumerate(weeks):
+        days = week.get("contributionDays", [])
+        if days:
+            first_date = days[0].get("date", "")
+            if len(first_date) >= 7:
+                ym = first_date[:7]
+                if ym not in seen_months:
+                    seen_months.add(ym)
+                    try:
+                        ml = datetime.strptime(first_date, "%Y-%m-%d").strftime("%b")
+                        mx = ox + w * ux + 6 * vx + px * 0.5
+                        month_labels.append((ml, mx))
+                    except ValueError:
+                        pass
     if len(month_labels) > 12:
         month_labels = month_labels[-12:]
     months_svg = [
-        f'    <text x="{mx:.1f}" y="176" text-anchor="middle" class="mono" font-size="10" fill="{theme.TEXT_MUTED}">{theme.esc(ml)}</text>'
+        f'    <text x="{mx:.1f}" y="267" text-anchor="middle" class="mono" font-size="10.5" fill="{t.text_muted}">{theme.esc(ml)}</text>'
         for ml, mx in month_labels
     ]
 
-    # Less [5 swatches] More legend (bottom left)
-    swatches = ["#152030", "#0e4a5e", "#0d7a8c", "#18b9b5", "#3ef0cf"]
+    # Bottom-left Less [5 swatches] More legend (y=295)
+    swatch_colors = [_skyline_palette(i, t.mode)[0] for i in range(5)]
     swatch_svg = []
-    sx = 62
-    for col in swatches:
+    sw_x = 64
+    for col in swatch_colors:
         swatch_svg.append(
-            f'<rect x="{sx}" y="191" width="10" height="10" rx="2" fill="{col}" stroke="#233247" stroke-width="0.6" />'
+            f'<rect x="{sw_x}" y="286" width="11" height="11" rx="2" fill="{col}" stroke="{t.border_outer}" stroke-width="0.6" />'
         )
-        sx += 14
+        sw_x += 15
 
-    # Mini weekly trend sparkline (bottom right)
-    spark_w, spark_h = 84.0, 14.0
-    spark_x, spark_y = width - 110.0, 190.0
+    # Bottom-right total + mini weekly sparkline polyline (y=295)
+    spark_w, spark_h = 88.0, 14.0
+    spark_x, spark_y = width - 116.0, 284.0
     max_wt = max(1, max(week_totals) if week_totals else 1)
-    spark_pts = []
     if len(week_totals) > 1:
-        for i, wt in enumerate(week_totals):
-            px = spark_x + (i / (len(week_totals) - 1)) * spark_w
-            py = spark_y + spark_h - (wt / max_wt) * spark_h
-            spark_pts.append(f"{px:.1f},{py:.1f}")
+        spark_pts = [
+            f"{spark_x + (i / (len(week_totals) - 1)) * spark_w:.1f},{spark_y + spark_h - (wt / max_wt) * spark_h:.1f}"
+            for i, wt in enumerate(week_totals)
+        ]
     else:
-        spark_pts = [f"{spark_x:.1f},{spark_y + spark_h:.1f}", f"{spark_x + spark_w:.1f},{spark_y + spark_h:.1f}"]
+        spark_pts = [
+            f"{spark_x:.1f},{spark_y + spark_h:.1f}",
+            f"{spark_x + spark_w:.1f},{spark_y + spark_h:.1f}",
+        ]
 
-    content = f"""{theme.section_header(26, 66, "CONTRIBUTION.CITY", sub_text="SKYLINE")}
-    <text x="242" y="66" class="mono" font-size="11">{theme.status_pill("LIVE", theme.EMERALD)}</text>
-    <!-- 3D Isometric Contribution Skyline -->
+    content = f"""{theme.section_header(28, 60, "CONTRIBUTION.CITY", sub_text="SKYLINE", mode=t.mode)}
+    <text x="{width - 28}" y="60" text-anchor="end" font-family="{theme.FONT_MONO}" font-size="11">{theme.status_pill("LIVE", t.emerald, mode=t.mode)}</text>
+    <!-- 3D Isometric Skyscraper Contribution City -->
     <g>
       {chr(10).join(f"      {s}" for s in shapes)}
     </g>
     <!-- Dynamic Month Labels -->
 {chr(10).join(months_svg)}
     <!-- Bottom Legend -->
-    <text x="26" y="200" class="mono" font-size="10.5" fill="{theme.TEXT_MUTED}">Less</text>
+    <text x="28" y="295" class="mono" font-size="10.5" fill="{t.text_muted}">Less</text>
     {"".join(swatch_svg)}
-    <text x="137" y="200" class="mono" font-size="10.5" fill="{theme.TEXT_MUTED}">More</text>
-    <!-- Annual Total + Mini Trend Sparkline -->
-    <text x="{width - 124}" y="200" text-anchor="end" class="mono" font-size="11" fill="{theme.TEXT_SECONDARY}">{total_contribs:,} contributions in the last year</text>
-    <polyline points="{' '.join(spark_pts)}" fill="none" stroke="{theme.EMERALD}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" opacity="0.88" />"""
+    <text x="145" y="295" class="mono" font-size="10.5" fill="{t.text_muted}">More</text>
+    <!-- Annual Total + Mini Weekly Sparkline -->
+    <text x="{width - 130}" y="295" text-anchor="end" class="mono" font-size="11" fill="{t.text_secondary}">{total_contribs:,} contributions in the last year</text>
+    <polyline points="{' '.join(spark_pts)}" fill="none" stroke="{t.emerald}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.9" />"""
 
     return theme.window_frame(
-        uid=uid,
+        uid="activity",
         width=width,
         height=height,
         title="activity.exe",
         content=content,
-        aria_label="Sayantan Pachal — activity.exe",
+        aria_label=f"Sayantan Pachal — activity.exe ({t.mode})",
+        mode=t.mode,
     )
 
 
@@ -628,24 +626,15 @@ def build_svgs(data: Optional[dict] = None, output_dir: str = "assets") -> None:
     if data is None:
         data = fetch_data()
 
-=======
-def build_svgs():
-    data, total_stars = fetch_data()
->>>>>>> e30ea5e95da643adbfc30377504d52696c462e80
     contribs = data["contributionsCollection"]
     repos = data["repositories"]["nodes"]
 
-    # 1. PROCESS STATS
+    total_stars = sum(r["stargazers"]["totalCount"] for r in repos)
     total_commits = contribs["totalCommitContributions"] + contribs["restrictedContributionsCount"]
     total_prs = data["pullRequests"]["totalCount"]
     total_issues = data["issues"]["totalCount"]
     total_repos = data["repositories"]["totalCount"]
 
-    os.makedirs(output_dir, exist_ok=True)
-    with open(os.path.join(output_dir, "stats.svg"), "w", encoding="utf-8") as f:
-        f.write(render_metrics_svg(total_stars, total_commits, total_prs, total_issues, total_repos))
-
-    # 2. PROCESS STREAK
     cal = contribs["contributionCalendar"]["weeks"]
     days = [day for week in cal for day in week["contributionDays"]]
     total_contribs = contribs["contributionCalendar"]["totalContributions"]
@@ -682,18 +671,8 @@ def build_svgs():
         if first_contrib_date
         else "Present"
     )
-    with open(os.path.join(output_dir, "streak.svg"), "w", encoding="utf-8") as f:
-        f.write(
-            render_streak_svg(
-                total_contribs=total_contribs,
-                contrib_range=contrib_range,
-                current_streak=current_streak,
-                longest_streak=longest_streak,
-                longest_range=format_date_range(longest_start, longest_end),
-            )
-        )
+    longest_range = format_date_range(longest_start, longest_end)
 
-    # 3. PROCESS LANGUAGES
     langs: Dict[str, dict] = {}
     for r in repos:
         for edge in r["languages"]["edges"]:
@@ -705,14 +684,26 @@ def build_svgs():
     sorted_langs = sorted(langs.items(), key=lambda x: x[1]["size"], reverse=True)[:5]
     total_size = sum(item["size"] for item in langs.values())
 
-    with open(os.path.join(output_dir, "langs.svg"), "w", encoding="utf-8") as f:
-        f.write(render_langs_svg(sorted_langs, total_size))
+    os.makedirs(output_dir, exist_ok=True)
+    for mode in ("dark", "light"):
+        with open(os.path.join(output_dir, f"stats-{mode}.svg"), "w", encoding="utf-8") as f:
+            f.write(
+                render_metrics_svg(
+                    total_stars, total_commits, total_prs, total_issues, total_repos, mode=mode
+                )
+            )
+        with open(os.path.join(output_dir, f"streak-{mode}.svg"), "w", encoding="utf-8") as f:
+            f.write(
+                render_streak_svg(
+                    total_contribs, contrib_range, current_streak, longest_streak, longest_range, mode=mode
+                )
+            )
+        with open(os.path.join(output_dir, f"langs-{mode}.svg"), "w", encoding="utf-8") as f:
+            f.write(render_langs_svg(sorted_langs, total_size, mode=mode))
+        with open(os.path.join(output_dir, f"activity-{mode}.svg"), "w", encoding="utf-8") as f:
+            f.write(render_activity_svg(cal, total_contribs, mode=mode))
 
-    # 4. PROCESS 3D ISOMETRIC CONTRIBUTION CITY (activity.exe)
-    with open(os.path.join(output_dir, "activity.svg"), "w", encoding="utf-8") as f:
-        f.write(render_activity_svg(cal, total_contribs))
-
-    print("Metrics, streak, languages, and activity skyline SVGs generated in", output_dir)
+    print(f"Generated paired dark/light stats, streak, langs, and activity SVGs in {output_dir}.")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="204" height="38" viewBox="0 0 204 38" role="img" aria-label="EMAIL: CONTACT ME">
+  <rect x="0.75" y="0.75" width="202.5" height="36.5" rx="8"
+        fill="#ecfdf5" stroke="#059669" stroke-opacity="0.48" stroke-width="1.15" />
+  <rect x="1.5" y="1.5" width="201" height="35" rx="7"
+        fill="none" stroke="#ffffff" stroke-opacity="0.60" stroke-width="0.9" />
+  <rect x="14" y="13" width="16" height="12" rx="2" fill="none" stroke="#475569" stroke-width="1.2" /><polyline points="14,14.5 22,20 30,14.5" fill="none" stroke="#475569" stroke-width="1.2" />
+  <text x="113.0" y="23" text-anchor="middle" font-family="ui-monospace,'Cascadia Mono','Cascadia Code',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="11.5" letter-spacing="0.6">
+    <tspan fill="#475569" font-weight="600">EMAIL: </tspan>
+    <tspan fill="#059669" font-weight="700">CONTACT ME</tspan>
+  </text>
+</svg>

@@ -1,6 +1,10 @@
 <!-- HERO WINDOW: profile.exe -->
 <div align="center">
-  <img src="./assets/profile.svg" width="100%" alt="Sayantan Pachal — profile.exe" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/profile-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/profile-light.svg" />
+    <img alt="Sayantan Pachal — profile.exe" src="./assets/profile-dark.svg" width="100%" />
+  </picture>
 </div>
 
 <br />
@@ -12,20 +16,36 @@
   </p>
 
   <p align="center">
-    <img src="./assets/tech-stack.svg" width="760" alt="Tech Stack: Java, C, C++, Python, JavaScript, TypeScript, React, Three.js, Node.js, Express, FastAPI, MongoDB, Firebase, Git, GitHub" />
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="./assets/tech-stack-dark.svg" />
+      <source media="(prefers-color-scheme: light)" srcset="./assets/tech-stack-light.svg" />
+      <img alt="Tech Stack" src="./assets/tech-stack-dark.svg" width="100%" />
+    </picture>
   </p>
 
   <p align="center">
     <a href="https://www.sayantanpachal.me" target="_blank" rel="noopener noreferrer">
-      <img src="./assets/btn-portfolio.svg" height="38" alt="Portfolio: sayantanpachal.me" />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="./assets/btn-portfolio-dark.svg" />
+        <source media="(prefers-color-scheme: light)" srcset="./assets/btn-portfolio-light.svg" />
+        <img alt="Portfolio: sayantanpachal.me" src="./assets/btn-portfolio-dark.svg" height="38" />
+      </picture>
     </a>
     &nbsp;&nbsp;
     <a href="https://www.linkedin.com/in/sayantan-pachal/" target="_blank" rel="noopener noreferrer">
-      <img src="./assets/btn-linkedin.svg" height="38" alt="LinkedIn: Sayantan Pachal" />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="./assets/btn-linkedin-dark.svg" />
+        <source media="(prefers-color-scheme: light)" srcset="./assets/btn-linkedin-light.svg" />
+        <img alt="LinkedIn: Sayantan Pachal" src="./assets/btn-linkedin-dark.svg" height="38" />
+      </picture>
     </a>
     &nbsp;&nbsp;
     <a href="mailto:pachalsayantan@gmail.com">
-      <img src="./assets/btn-email.svg" height="38" alt="Email: Contact Me" />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="./assets/btn-email-dark.svg" />
+        <source media="(prefers-color-scheme: light)" srcset="./assets/btn-email-light.svg" />
+        <img alt="Email: Contact Me" src="./assets/btn-email-dark.svg" height="38" />
+      </picture>
     </a>
   </p>
 </div>
@@ -34,25 +54,45 @@
 
 <!-- TELEMETRY ROW: metrics.exe & streak.exe -->
 <p align="center">
-  <img src="./assets/stats.svg" width="49%" alt="Sayantan Pachal — metrics.exe" />
-  <img src="./assets/streak.svg" width="49%" alt="Sayantan Pachal — streak.exe" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/stats-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/stats-light.svg" />
+    <img alt="Sayantan Pachal — metrics.exe" src="./assets/stats-dark.svg" width="49%" />
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/streak-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/streak-light.svg" />
+    <img alt="Sayantan Pachal — streak.exe" src="./assets/streak-dark.svg" width="49%" />
+  </picture>
 </p>
 
 <!-- LANGUAGES: langs.exe -->
 <div align="center">
-  <img src="./assets/langs.svg" width="100%" alt="Sayantan Pachal — langs.exe" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/langs-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/langs-light.svg" />
+    <img alt="Sayantan Pachal — langs.exe" src="./assets/langs-dark.svg" width="100%" />
+  </picture>
 </div>
 
 <br />
 
 <!-- PROJECTS SHOWCASE: projects.exe -->
 <div align="center">
-  <img src="./assets/projects.svg" width="100%" alt="Sayantan Pachal — projects.exe" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/projects-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/projects-light.svg" />
+    <img alt="Sayantan Pachal — projects.exe" src="./assets/projects-dark.svg" width="100%" />
+  </picture>
 </div>
 
 <br />
 
 <!-- CONTRIBUTION CITY SKYLINE: activity.exe -->
 <div align="center">
-  <img src="./assets/activity.svg" width="100%" alt="Sayantan Pachal — activity.exe (3D Contribution Skyline)" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/activity-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/activity-light.svg" />
+    <img alt="Sayantan Pachal — activity.exe (3D Isometric Contribution Skyline)" src="./assets/activity-dark.svg" width="100%" />
+  </picture>
 </div>
