@@ -1,251 +1,178 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="550" viewBox="0 0 1180 550" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" role="img" aria-label="Sayantan Pachal — projects.sh --all">
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="420" viewBox="0 0 1100 420" font-family="ui-monospace,'Cascadia Mono','Cascadia Code',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" role="img" aria-label="Sayantan Pachal — projects.exe">
   <defs>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#2563EB">
-        <animate attributeName="stop-color" values="#2563EB;#06B6D4;#10B981;#2563EB" dur="10s" repeatCount="indefinite" />
+    <linearGradient id="proj-panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#070B14" />
+    </linearGradient>
+    <linearGradient id="proj-titlebar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#131c2b" />
+      <stop offset="100%" stop-color="#0f1726" />
+    </linearGradient>
+    <linearGradient id="proj-accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3B82F6">
+        <animate attributeName="stop-color" values="#3B82F6;#06B6D4;#10B981;#3B82F6" dur="10s" repeatCount="indefinite" />
       </stop>
       <stop offset="0.5" stop-color="#06B6D4">
-        <animate attributeName="stop-color" values="#06B6D4;#10B981;#2563EB;#06B6D4" dur="10s" repeatCount="indefinite" />
+        <animate attributeName="stop-color" values="#06B6D4;#10B981;#3B82F6;#06B6D4" dur="10s" repeatCount="indefinite" />
       </stop>
       <stop offset="1" stop-color="#10B981">
-        <animate attributeName="stop-color" values="#10B981;#2563EB;#06B6D4;#10B981" dur="10s" repeatCount="indefinite" />
+        <animate attributeName="stop-color" values="#10B981;#3B82F6;#06B6D4;#10B981" dur="10s" repeatCount="indefinite" />
       </stop>
     </linearGradient>
-    <filter id="glow8" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="6" />
+    <linearGradient id="proj-border" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.48" />
+      <stop offset="35%" stop-color="#3b506b" stop-opacity="0.55" />
+      <stop offset="70%" stop-color="#34D399" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#263549" stop-opacity="0.75" />
+    </linearGradient>
+    <radialGradient id="proj-glow-tl" cx="0%" cy="0%" r="55%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="proj-glow-br" cx="100%" cy="100%" r="50%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.09" />
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0" />
+    </radialGradient>
+    <filter id="proj-softglow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
     </filter>
-    <clipPath id="winClip">
-      <rect x="2" y="2" width="1176" height="546" rx="16" />
+    <filter id="proj-glow8" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="8" />
+    </filter>
+    <clipPath id="proj-clip">
+      <rect x="2" y="2" width="1096" height="416" rx="12" />
     </clipPath>
   </defs>
-
   <style>
-    /* Light Mode (Default) */
-    .bg-win { fill: #F8FAFC; }
-    .bg-head { fill: #F1F5F9; }
-    .win-div { stroke: rgba(15, 23, 42, 0.10); }
-    .hdr-main { fill: #0891B2; font-size: 14px; font-weight: 700; letter-spacing: 2px; }
-    .hdr-cmd { fill: #64748B; font-size: 13px; }
-    .proj-card { fill: #FFFFFF; stroke: rgba(8, 145, 178, 0.28); stroke-width: 1.2; }
-    .card-div { stroke: rgba(15, 23, 42, 0.08); stroke-width: 1; }
-    .repo-path { fill: #475569; font-size: 12px; }
-    .status-dot { fill: #94A3B8; opacity: 0.5; }
-    .icon-ring { fill: #0F172A; stroke: rgba(8, 145, 178, 0.35); stroke-width: 1.2; }
-    .proj-title { fill: #0F172A; font-size: 18px; font-weight: 700; }
-    .proj-desc { fill: #475569; font-size: 11.5px; }
-    .tag-pill { fill: rgba(124, 58, 237, 0.08); stroke: rgba(124, 58, 237, 0.35); stroke-width: 1; }
-    .tag-txt { fill: #6D28D9; font-size: 10.5px; font-weight: 600; }
-    .meta-star { fill: #0891B2; font-size: 11.5px; font-weight: 600; }
-    .meta-val { fill: #0F172A; }
-    .meta-upd { fill: #64748B; font-size: 11.5px; }
-    .lang-txt { fill: #334155; font-size: 11px; font-weight: 600; }
-    .lang-pct { fill: #64748B; font-weight: 400; }
-    .donut-track { stroke: #E2E8F0; }
-    .donut-pct { fill: #0F172A; font-size: 11.5px; font-weight: 700; }
-
-    /* Dark Mode (Auto-detected) */
-    @media (prefers-color-scheme: dark) {
-      .bg-win { fill: #070B14; }
-      .bg-head { fill: #0B1120; }
-      .win-div { stroke: rgba(148, 163, 184, 0.12); }
-      .hdr-main { fill: #22D3EE; }
-      .hdr-cmd { fill: #64748B; }
-      .proj-card { fill: #0B111E; stroke: rgba(34, 211, 238, 0.22); stroke-width: 1.2; }
-      .card-div { stroke: rgba(148, 163, 184, 0.10); stroke-width: 1; }
-      .repo-path { fill: #94A3B8; }
-      .status-dot { fill: #475569; opacity: 0.7; }
-      .icon-ring { fill: #050811; stroke: rgba(34, 211, 238, 0.35); }
-      .proj-title { fill: #F8FAFC; }
-      .proj-desc { fill: #94A3B8; }
-      .tag-pill { fill: rgba(139, 92, 246, 0.15); stroke: rgba(167, 139, 250, 0.40); stroke-width: 1; }
-      .tag-txt { fill: #C4B5FD; }
-      .meta-star { fill: #22D3EE; }
-      .meta-val { fill: #CBD5E1; }
-      .meta-upd { fill: #64748B; }
-      .lang-txt { fill: #CBD5E1; }
-      .lang-pct { fill: #94A3B8; }
-      .donut-track { stroke: #1E293B; }
-      .donut-pct { fill: #F8FAFC; }
+    .sans { font-family: 'Segoe UI',system-ui,-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif; }
+    .mono { font-family: ui-monospace,'Cascadia Mono','Cascadia Code',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace; }
+    .win-title { font-family: ui-monospace,'Cascadia Mono','Cascadia Code',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace; font-size: 12px; font-weight: 500; fill: #CBD5E1; }
+    .sec-title { font-family: ui-monospace,'Cascadia Mono','Cascadia Code',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace; font-size: 11px; font-weight: 700; letter-spacing: 1.6px; fill: #F1F5F9; }
+    .sec-sub { font-family: ui-monospace,'Cascadia Mono','Cascadia Code',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace; font-size: 11px; fill: #64748B; }
+    .label { font-family: ui-monospace,'Cascadia Mono','Cascadia Code',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace; font-size: 11.5px; fill: #94A3B8; }
+    .val { font-family: ui-monospace,'Cascadia Mono','Cascadia Code',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace; font-size: 12px; font-weight: 700; fill: #F1F5F9; }
+    .muted { font-family: ui-monospace,'Cascadia Mono','Cascadia Code',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace; font-size: 10.5px; fill: #64748B; }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    .live-dot { animation: pulseDot 2.2s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .live-dot { animation: none !important; opacity: 1 !important; }
     }
   </style>
+  <rect x="2" y="2" width="1096" height="416" rx="12" fill="#070B14" />
+  <g clip-path="url(#proj-clip)">
+    <rect x="2" y="2" width="1096" height="416" fill="url(#proj-panel)" />
+    <rect x="2" y="2" width="1096" height="416" fill="url(#proj-glow-tl)" />
+    <rect x="2" y="2" width="1096" height="416" fill="url(#proj-glow-br)" />
+    <rect x="2" y="2" width="1096" height="34" fill="url(#proj-titlebar)" />
+    <line x1="2" y1="36" x2="1098" y2="36" stroke="rgba(148,163,184,0.16)" stroke-width="1" />
+    <g transform="translate(18.0, 13.5)">
+      <rect x="0" y="0" width="13" height="11" rx="2" fill="none" stroke="#CBD5E1" stroke-width="1.2" opacity="0.9" />
+      <line x1="0" y1="3.6" x2="13" y2="3.6" stroke="#CBD5E1" stroke-width="1.1" opacity="0.9" />
+      <line x1="2.8" y1="6.8" x2="7.5" y2="6.8" stroke="#22D3EE" stroke-width="1.2" stroke-linecap="round" />
+    </g>
+    <text x="38" y="23.0" class="win-title">projects.exe</text>
+    <g stroke="#94A3B8" stroke-width="1.2" fill="none" stroke-linecap="round" opacity="0.88">
+      <line x1="1013.5" y1="19.5" x2="1022.5" y2="19.5" />
+      <rect x="1044" y="15.0" width="8" height="8" rx="0.8" />
+      <line x1="1074" y1="15.0" x2="1082" y2="23.0" />
+      <line x1="1082" y1="15.0" x2="1074" y2="23.0" />
+    </g>
+    <text x="25" y="64" class="sec-title">PROJECTS.LIST  <tspan class="sec-sub">// .\projects.ps1 --all</tspan></text>
 
-  <g clip-path="url(#winClip)">
-    <rect x="2" y="2" width="1176" height="546" class="bg-win" />
-    <rect x="2" y="2" width="1176" height="58" class="bg-head" />
-    <line x1="2" y1="60" x2="1178" y2="60" class="win-div" />
-
-    <!-- Top Terminal Bar -->
-    <text x="36" y="37" class="hdr-main">PROJECTS.LIST</text>
-    <text x="195" y="37" class="hdr-cmd">./projects.sh --all</text>
-
-    
     <!-- Card 1: SmartKrishi -->
     <g>
-      <rect x="34" y="84" width="544" height="205" rx="12" class="proj-card" />
-      <line x1="34" y1="120" x2="578" y2="120" class="card-div" />
-      
-      <!-- Repo Header -->
-      <circle cx="54" cy="103" r="2.5" fill="#22D3EE" />
+      <rect x="25" y="82" width="516" height="148" rx="10"
+            fill="#0b111a" stroke="#263549" stroke-width="1.1" />
+      <rect x="26" y="83" width="514" height="146" rx="9.5"
+            fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1" />
+      <circle cx="63" cy="126" r="22" fill="#10B981" fill-opacity="0.16" stroke="#10B981" stroke-opacity="0.65" stroke-width="1.3" /><text x="63" y="131" text-anchor="middle" class="sans" font-size="14" font-weight="700" fill="#10B981">SK</text>
       <a href="https://github.com/sayantan-pachal/SmartKrishi" target="_blank" rel="noopener noreferrer">
-        <text x="64" y="107" class="repo-path">sayantan-pachal/SmartKrishi</text>
+        <text x="99" y="118" class="sans" font-size="15.5" font-weight="700" fill="#F1F5F9">SmartKrishi</text>
       </a>
-      <circle cx="558" cy="103" r="4" class="status-dot" />
-
-      <!-- Project Avatar / Icon -->
-      
-      <circle cx="76" cy="160" r="22" fill="#10B981" fill-opacity="0.18" stroke="#10B981" stroke-width="1.5" />
-      <text x="76" y="165" text-anchor="middle" font-size="15" font-weight="700" fill="#10B981">SK</text>
-
-      <!-- Title & Description -->
-      <a href="https://github.com/sayantan-pachal/SmartKrishi" target="_blank" rel="noopener noreferrer">
-        <text x="112" y="155" class="proj-title">SmartKrishi<tspan fill="#22D3EE">_</tspan></text>
-      </a>
-      <text x="112" y="178" class="proj-desc">Agricultural web platform featuring</text>
-      <text x="112" y="197" class="proj-desc">automated crop disease detection, secur...</text>
-
-      <!-- Tech Stack Pills -->
-      <rect x="112.0" y="220" width="59.0" height="22" rx="11" class="tag-pill" /><text x="141.5" y="235" text-anchor="middle" class="tag-txt">React</text> <rect x="179.0" y="220" width="105.8" height="22" rx="11" class="tag-pill" /><text x="231.9" y="235" text-anchor="middle" class="tag-txt">Apps Script</text> <rect x="292.8" y="220" width="82.4" height="22" rx="11" class="tag-pill" /><text x="334.0" y="235" text-anchor="middle" class="tag-txt">REST API</text>
-
-      <!-- Bottom Meta (Stars & Updated) -->
-      <text x="112" y="268" class="meta-star">★ <tspan class="meta-val">4</tspan></text>
-      <text x="156" y="268" class="meta-upd">updated recently</text>
-
-      <!-- Right Column: Languages & Donut -->
-      <circle cx="392" cy="172" r="3.5" fill="#a78bfa" /><text x="402" y="176" class="lang-txt">JavaScript <tspan class="lang-pct">68%</tspan></text>
-      <circle cx="392" cy="192" r="3.5" fill="#22d3ee" /><text x="402" y="196" class="lang-txt">HTML <tspan class="lang-pct">18%</tspan></text>
-      <circle cx="392" cy="212" r="3.5" fill="#34d399" /><text x="402" y="216" class="lang-txt">CSS <tspan class="lang-pct">14%</tspan></text>
-      <circle cx="526" cy="192" r="28" fill="none" class="donut-track" stroke-width="8" />
-      <circle cx="526" cy="192" r="28" fill="none" stroke="#a78bfa" stroke-width="8" stroke-dasharray="119.63 175.93" stroke-dashoffset="-0.00" transform="rotate(-90 526 192)" />
-      <circle cx="526" cy="192" r="28" fill="none" stroke="#22d3ee" stroke-width="8" stroke-dasharray="31.67 175.93" stroke-dashoffset="-119.63" transform="rotate(-90 526 192)" />
-      <circle cx="526" cy="192" r="28" fill="none" stroke="#34d399" stroke-width="8" stroke-dasharray="24.63 175.93" stroke-dashoffset="-151.30" transform="rotate(-90 526 192)" />
-      <text x="526" y="196" text-anchor="middle" class="donut-pct">68%</text>
+      <text x="99" y="138" class="mono" font-size="10.8" fill="#94A3B8">Agricultural web platform featuring automated</text>
+      <text x="99" y="154" class="mono" font-size="10.8" fill="#94A3B8">crop disease detection, secure email...</text>
+      <rect x="99.0" y="170" width="52.0" height="21" rx="10.5" fill="#131c2b" stroke="#2a394f" stroke-width="0.9" /><text x="125.0" y="184" text-anchor="middle" class="mono" font-size="10" fill="#CBD5E1">React</text> <rect x="157.0" y="170" width="92.8" height="21" rx="10.5" fill="#131c2b" stroke="#2a394f" stroke-width="0.9" /><text x="203.4" y="184" text-anchor="middle" class="mono" font-size="10" fill="#CBD5E1">Apps Script</text> <rect x="255.8" y="170" width="72.4" height="21" rx="10.5" fill="#131c2b" stroke="#2a394f" stroke-width="0.9" /><text x="292.0" y="184" text-anchor="middle" class="mono" font-size="10" fill="#CBD5E1">REST API</text>
+      <text x="99" y="211" class="mono" font-size="10.5" fill="#64748B">
+        <tspan fill="#F59E0B">&#x2605;</tspan> <tspan fill="#CBD5E1" font-weight="600">4</tspan> &#x2022; updated recently
+      </text>
+      <circle cx="493.0" cy="150.0" r="25" fill="none" stroke="#1e293b" stroke-width="4.5" />
+      <circle cx="493.0" cy="150.0" r="25" fill="none" stroke="#34D399" stroke-width="4.5" stroke-dasharray="106.81 157.08" stroke-linecap="round" transform="rotate(-90 493.0 150.0)" />
+      <text x="493.0" y="154.5" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#F1F5F9">68%</text>
+      <text x="493" y="190" text-anchor="middle" class="mono" font-size="9.5" fill="#64748B">JavaScript</text>
     </g>
     <!-- Card 2: LearnStack -->
     <g>
-      <rect x="602" y="84" width="544" height="205" rx="12" class="proj-card" />
-      <line x1="602" y1="120" x2="1146" y2="120" class="card-div" />
-      
-      <!-- Repo Header -->
-      <circle cx="622" cy="103" r="2.5" fill="#22D3EE" />
+      <rect x="559" y="82" width="516" height="148" rx="10"
+            fill="#0b111a" stroke="#263549" stroke-width="1.1" />
+      <rect x="560" y="83" width="514" height="146" rx="9.5"
+            fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1" />
+      <circle cx="597" cy="126" r="22" fill="#8B5CF6" fill-opacity="0.16" stroke="#8B5CF6" stroke-opacity="0.65" stroke-width="1.3" /><text x="597" y="131" text-anchor="middle" class="sans" font-size="14" font-weight="700" fill="#8B5CF6">LS</text>
       <a href="https://github.com/sayantan-pachal/LearnStack" target="_blank" rel="noopener noreferrer">
-        <text x="632" y="107" class="repo-path">sayantan-pachal/LearnStack</text>
+        <text x="633" y="118" class="sans" font-size="15.5" font-weight="700" fill="#F1F5F9">LearnStack</text>
       </a>
-      <circle cx="1126" cy="103" r="4" class="status-dot" />
-
-      <!-- Project Avatar / Icon -->
-      
-      <circle cx="644" cy="160" r="22" fill="#8B5CF6" fill-opacity="0.18" stroke="#8B5CF6" stroke-width="1.5" />
-      <text x="644" y="165" text-anchor="middle" font-size="15" font-weight="700" fill="#8B5CF6">LS</text>
-
-      <!-- Title & Description -->
-      <a href="https://github.com/sayantan-pachal/LearnStack" target="_blank" rel="noopener noreferrer">
-        <text x="680" y="155" class="proj-title">LearnStack<tspan fill="#22D3EE">_</tspan></text>
-      </a>
-      <text x="680" y="178" class="proj-desc">Educational web application providing</text>
-      <text x="680" y="197" class="proj-desc">curated study resources, skill-building...</text>
-
-      <!-- Tech Stack Pills -->
-      <rect x="680.0" y="220" width="105.8" height="22" rx="11" class="tag-pill" /><text x="732.9" y="235" text-anchor="middle" class="tag-txt">Apps Script</text> <rect x="793.8" y="220" width="121.4" height="22" rx="11" class="tag-pill" /><text x="854.5" y="235" text-anchor="middle" class="tag-txt">Google Sheets</text> <rect x="923.2" y="220" width="105.8" height="22" rx="11" class="tag-pill" /><text x="976.1" y="235" text-anchor="middle" class="tag-txt">Custom Auth</text>
-
-      <!-- Bottom Meta (Stars & Updated) -->
-      <text x="680" y="268" class="meta-star">★ <tspan class="meta-val">5</tspan></text>
-      <text x="724" y="268" class="meta-upd">updated 2mo ago</text>
-
-      <!-- Right Column: Languages & Donut -->
-      <circle cx="960" cy="172" r="3.5" fill="#a78bfa" /><text x="970" y="176" class="lang-txt">JavaScript <tspan class="lang-pct">64%</tspan></text>
-      <circle cx="960" cy="192" r="3.5" fill="#22d3ee" /><text x="970" y="196" class="lang-txt">HTML <tspan class="lang-pct">22%</tspan></text>
-      <circle cx="960" cy="212" r="3.5" fill="#34d399" /><text x="970" y="216" class="lang-txt">CSS <tspan class="lang-pct">14%</tspan></text>
-      <circle cx="1094" cy="192" r="28" fill="none" class="donut-track" stroke-width="8" />
-      <circle cx="1094" cy="192" r="28" fill="none" stroke="#a78bfa" stroke-width="8" stroke-dasharray="112.59 175.93" stroke-dashoffset="-0.00" transform="rotate(-90 1094 192)" />
-      <circle cx="1094" cy="192" r="28" fill="none" stroke="#22d3ee" stroke-width="8" stroke-dasharray="38.70 175.93" stroke-dashoffset="-112.59" transform="rotate(-90 1094 192)" />
-      <circle cx="1094" cy="192" r="28" fill="none" stroke="#34d399" stroke-width="8" stroke-dasharray="24.63 175.93" stroke-dashoffset="-151.30" transform="rotate(-90 1094 192)" />
-      <text x="1094" y="196" text-anchor="middle" class="donut-pct">64%</text>
+      <text x="633" y="138" class="mono" font-size="10.8" fill="#94A3B8">Educational web application providing curated</text>
+      <text x="633" y="154" class="mono" font-size="10.8" fill="#94A3B8">study resources, skill-building guides, and...</text>
+      <rect x="633.0" y="170" width="92.8" height="21" rx="10.5" fill="#131c2b" stroke="#2a394f" stroke-width="0.9" /><text x="679.4" y="184" text-anchor="middle" class="mono" font-size="10" fill="#CBD5E1">Apps Script</text> <rect x="731.8" y="170" width="106.4" height="21" rx="10.5" fill="#131c2b" stroke="#2a394f" stroke-width="0.9" /><text x="785.0" y="184" text-anchor="middle" class="mono" font-size="10" fill="#CBD5E1">Google Sheets</text> <rect x="844.2" y="170" width="92.8" height="21" rx="10.5" fill="#131c2b" stroke="#2a394f" stroke-width="0.9" /><text x="890.6" y="184" text-anchor="middle" class="mono" font-size="10" fill="#CBD5E1">Custom Auth</text>
+      <text x="633" y="211" class="mono" font-size="10.5" fill="#64748B">
+        <tspan fill="#F59E0B">&#x2605;</tspan> <tspan fill="#CBD5E1" font-weight="600">5</tspan> &#x2022; updated 2mo ago
+      </text>
+      <circle cx="1027.0" cy="150.0" r="25" fill="none" stroke="#1e293b" stroke-width="4.5" />
+      <circle cx="1027.0" cy="150.0" r="25" fill="none" stroke="#22D3EE" stroke-width="4.5" stroke-dasharray="100.53 157.08" stroke-linecap="round" transform="rotate(-90 1027.0 150.0)" />
+      <text x="1027.0" y="154.5" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#F1F5F9">64%</text>
+      <text x="1027" y="190" text-anchor="middle" class="mono" font-size="9.5" fill="#64748B">JavaScript</text>
     </g>
     <!-- Card 3: Polar Digital Twin -->
     <g>
-      <rect x="34" y="311" width="544" height="205" rx="12" class="proj-card" />
-      <line x1="34" y1="347" x2="578" y2="347" class="card-div" />
-      
-      <!-- Repo Header -->
-      <circle cx="54" cy="330" r="2.5" fill="#22D3EE" />
+      <rect x="25" y="246" width="516" height="148" rx="10"
+            fill="#0b111a" stroke="#263549" stroke-width="1.1" />
+      <rect x="26" y="247" width="514" height="146" rx="9.5"
+            fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1" />
+      <circle cx="63" cy="290" r="22" fill="#06B6D4" fill-opacity="0.16" stroke="#06B6D4" stroke-opacity="0.65" stroke-width="1.3" /><text x="63" y="295" text-anchor="middle" class="sans" font-size="14" font-weight="700" fill="#06B6D4">3D</text>
       <a href="https://github.com/ORION69/NCPOR-Polar-Digital-Twin" target="_blank" rel="noopener noreferrer">
-        <text x="64" y="334" class="repo-path">ORION69/NCPOR-Polar-Digital-Twin</text>
+        <text x="99" y="282" class="sans" font-size="15.5" font-weight="700" fill="#F1F5F9">Polar Digital Twin</text>
       </a>
-      <circle cx="558" cy="330" r="4" class="status-dot" />
-
-      <!-- Project Avatar / Icon -->
-      
-      <circle cx="76" cy="387" r="22" fill="#06B6D4" fill-opacity="0.18" stroke="#06B6D4" stroke-width="1.5" />
-      <text x="76" y="392" text-anchor="middle" font-size="15" font-weight="700" fill="#06B6D4">3D</text>
-
-      <!-- Title & Description -->
-      <a href="https://github.com/ORION69/NCPOR-Polar-Digital-Twin" target="_blank" rel="noopener noreferrer">
-        <text x="112" y="382" class="proj-title">Polar Digital Twin<tspan fill="#22D3EE">_</tspan></text>
-      </a>
-      <text x="112" y="405" class="proj-desc">Interactive 3D Antarctic station</text>
-      <text x="112" y="424" class="proj-desc">management platform with dual-lane...</text>
-
-      <!-- Tech Stack Pills -->
-      <rect x="112.0" y="447" width="82.4" height="22" rx="11" class="tag-pill" /><text x="153.2" y="462" text-anchor="middle" class="tag-txt">Three.js</text> <rect x="202.4" y="447" width="152.6" height="22" rx="11" class="tag-pill" /><text x="278.7" y="462" text-anchor="middle" class="tag-txt">React Three Fiber</text> <rect x="363.0" y="447" width="90.2" height="22" rx="11" class="tag-pill" /><text x="408.1" y="462" text-anchor="middle" class="tag-txt">Telemetry</text>
-
-      <!-- Bottom Meta (Stars & Updated) -->
-      <text x="112" y="495" class="meta-star">★ <tspan class="meta-val">8</tspan></text>
-      <text x="156" y="495" class="meta-upd">updated 1mo ago</text>
-
-      <!-- Right Column: Languages & Donut -->
-      <circle cx="392" cy="399" r="3.5" fill="#a78bfa" /><text x="402" y="403" class="lang-txt">TypeScript <tspan class="lang-pct">72%</tspan></text>
-      <circle cx="392" cy="419" r="3.5" fill="#22d3ee" /><text x="402" y="423" class="lang-txt">JavaScript <tspan class="lang-pct">20%</tspan></text>
-      <circle cx="392" cy="439" r="3.5" fill="#34d399" /><text x="402" y="443" class="lang-txt">CSS <tspan class="lang-pct">8%</tspan></text>
-      <circle cx="526" cy="419" r="28" fill="none" class="donut-track" stroke-width="8" />
-      <circle cx="526" cy="419" r="28" fill="none" stroke="#a78bfa" stroke-width="8" stroke-dasharray="126.67 175.93" stroke-dashoffset="-0.00" transform="rotate(-90 526 419)" />
-      <circle cx="526" cy="419" r="28" fill="none" stroke="#22d3ee" stroke-width="8" stroke-dasharray="35.19 175.93" stroke-dashoffset="-126.67" transform="rotate(-90 526 419)" />
-      <circle cx="526" cy="419" r="28" fill="none" stroke="#34d399" stroke-width="8" stroke-dasharray="14.07 175.93" stroke-dashoffset="-161.85" transform="rotate(-90 526 419)" />
-      <text x="526" y="423" text-anchor="middle" class="donut-pct">72%</text>
+      <text x="99" y="302" class="mono" font-size="10.8" fill="#94A3B8">Interactive 3D Antarctic station management</text>
+      <text x="99" y="318" class="mono" font-size="10.8" fill="#94A3B8">platform with dual-lane telemetry polling a...</text>
+      <rect x="99.0" y="334" width="72.4" height="21" rx="10.5" fill="#131c2b" stroke="#2a394f" stroke-width="0.9" /><text x="135.2" y="348" text-anchor="middle" class="mono" font-size="10" fill="#CBD5E1">Three.js</text> <rect x="177.4" y="334" width="133.6" height="21" rx="10.5" fill="#131c2b" stroke="#2a394f" stroke-width="0.9" /><text x="244.2" y="348" text-anchor="middle" class="mono" font-size="10" fill="#CBD5E1">React Three Fiber</text> <rect x="317.0" y="334" width="79.2" height="21" rx="10.5" fill="#131c2b" stroke="#2a394f" stroke-width="0.9" /><text x="356.6" y="348" text-anchor="middle" class="mono" font-size="10" fill="#CBD5E1">Telemetry</text>
+      <text x="99" y="375" class="mono" font-size="10.5" fill="#64748B">
+        <tspan fill="#F59E0B">&#x2605;</tspan> <tspan fill="#CBD5E1" font-weight="600">8</tspan> &#x2022; updated 1mo ago
+      </text>
+      <circle cx="493.0" cy="314.0" r="25" fill="none" stroke="#1e293b" stroke-width="4.5" />
+      <circle cx="493.0" cy="314.0" r="25" fill="none" stroke="#34D399" stroke-width="4.5" stroke-dasharray="113.10 157.08" stroke-linecap="round" transform="rotate(-90 493.0 314.0)" />
+      <text x="493.0" y="318.5" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#F1F5F9">72%</text>
+      <text x="493" y="354" text-anchor="middle" class="mono" font-size="9.5" fill="#64748B">TypeScript</text>
     </g>
     <!-- Card 4: S.A.G.A.R. Ocean-X -->
     <g>
-      <rect x="602" y="311" width="544" height="205" rx="12" class="proj-card" />
-      <line x1="602" y1="347" x2="1146" y2="347" class="card-div" />
-      
-      <!-- Repo Header -->
-      <circle cx="622" cy="330" r="2.5" fill="#22D3EE" />
+      <rect x="559" y="246" width="516" height="148" rx="10"
+            fill="#0b111a" stroke="#263549" stroke-width="1.1" />
+      <rect x="560" y="247" width="514" height="146" rx="9.5"
+            fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1" />
+      <circle cx="597" cy="290" r="22" fill="#F59E0B" fill-opacity="0.16" stroke="#F59E0B" stroke-opacity="0.65" stroke-width="1.3" /><text x="597" y="295" text-anchor="middle" class="sans" font-size="14" font-weight="700" fill="#F59E0B">AI</text>
       <a href="https://github.com/ORION69/SAGAR-Ocean-X" target="_blank" rel="noopener noreferrer">
-        <text x="632" y="334" class="repo-path">ORION69/SAGAR-Ocean-X</text>
+        <text x="633" y="282" class="sans" font-size="15.5" font-weight="700" fill="#F1F5F9">S.A.G.A.R. Ocean-X</text>
       </a>
-      <circle cx="1126" cy="330" r="4" class="status-dot" />
-
-      <!-- Project Avatar / Icon -->
-      
-      <circle cx="644" cy="387" r="22" fill="#F59E0B" fill-opacity="0.18" stroke="#F59E0B" stroke-width="1.5" />
-      <text x="644" y="392" text-anchor="middle" font-size="15" font-weight="700" fill="#F59E0B">AI</text>
-
-      <!-- Title & Description -->
-      <a href="https://github.com/ORION69/SAGAR-Ocean-X" target="_blank" rel="noopener noreferrer">
-        <text x="680" y="382" class="proj-title">S.A.G.A.R. Ocean-X<tspan fill="#22D3EE">_</tspan></text>
-      </a>
-      <text x="680" y="405" class="proj-desc">AI-implemented autonomous underwater</text>
-      <text x="680" y="424" class="proj-desc">anomaly detection pipeline built for...</text>
-
-      <!-- Tech Stack Pills -->
-      <rect x="680.0" y="447" width="74.6" height="22" rx="11" class="tag-pill" /><text x="717.3" y="462" text-anchor="middle" class="tag-txt">FastAPI</text> <rect x="762.6" y="447" width="74.6" height="22" rx="11" class="tag-pill" /><text x="799.9" y="462" text-anchor="middle" class="tag-txt">PyTorch</text> <rect x="845.2" y="447" width="66.8" height="22" rx="11" class="tag-pill" /><text x="878.6" y="462" text-anchor="middle" class="tag-txt">YOLOv8</text> <rect x="920.0" y="447" width="51.2" height="22" rx="11" class="tag-pill" /><text x="945.6" y="462" text-anchor="middle" class="tag-txt">ONNX</text>
-
-      <!-- Bottom Meta (Stars & Updated) -->
-      <text x="680" y="495" class="meta-star">★ <tspan class="meta-val">7</tspan></text>
-      <text x="724" y="495" class="meta-upd">updated 1mo ago</text>
-
-      <!-- Right Column: Languages & Donut -->
-      <circle cx="960" cy="399" r="3.5" fill="#a78bfa" /><text x="970" y="403" class="lang-txt">Python <tspan class="lang-pct">84%</tspan></text>
-      <circle cx="960" cy="419" r="3.5" fill="#22d3ee" /><text x="970" y="423" class="lang-txt">JavaScript <tspan class="lang-pct">11%</tspan></text>
-      <circle cx="960" cy="439" r="3.5" fill="#34d399" /><text x="970" y="443" class="lang-txt">Dockerfile <tspan class="lang-pct">5%</tspan></text>
-      <circle cx="1094" cy="419" r="28" fill="none" class="donut-track" stroke-width="8" />
-      <circle cx="1094" cy="419" r="28" fill="none" stroke="#a78bfa" stroke-width="8" stroke-dasharray="147.78 175.93" stroke-dashoffset="-0.00" transform="rotate(-90 1094 419)" />
-      <circle cx="1094" cy="419" r="28" fill="none" stroke="#22d3ee" stroke-width="8" stroke-dasharray="19.35 175.93" stroke-dashoffset="-147.78" transform="rotate(-90 1094 419)" />
-      <circle cx="1094" cy="419" r="28" fill="none" stroke="#34d399" stroke-width="8" stroke-dasharray="8.80 175.93" stroke-dashoffset="-167.13" transform="rotate(-90 1094 419)" />
-      <text x="1094" y="423" text-anchor="middle" class="donut-pct">84%</text>
+      <text x="633" y="302" class="mono" font-size="10.8" fill="#94A3B8">AI-implemented autonomous underwater anomaly</text>
+      <text x="633" y="318" class="mono" font-size="10.8" fill="#94A3B8">detection pipeline built for real-time mari...</text>
+      <rect x="633.0" y="334" width="65.6" height="21" rx="10.5" fill="#131c2b" stroke="#2a394f" stroke-width="0.9" /><text x="665.8" y="348" text-anchor="middle" class="mono" font-size="10" fill="#CBD5E1">FastAPI</text> <rect x="704.6" y="334" width="65.6" height="21" rx="10.5" fill="#131c2b" stroke="#2a394f" stroke-width="0.9" /><text x="737.4" y="348" text-anchor="middle" class="mono" font-size="10" fill="#CBD5E1">PyTorch</text> <rect x="776.2" y="334" width="58.8" height="21" rx="10.5" fill="#131c2b" stroke="#2a394f" stroke-width="0.9" /><text x="805.6" y="348" text-anchor="middle" class="mono" font-size="10" fill="#CBD5E1">YOLOv8</text> <rect x="841.0" y="334" width="45.2" height="21" rx="10.5" fill="#131c2b" stroke="#2a394f" stroke-width="0.9" /><text x="863.6" y="348" text-anchor="middle" class="mono" font-size="10" fill="#CBD5E1">ONNX</text>
+      <text x="633" y="375" class="mono" font-size="10.5" fill="#64748B">
+        <tspan fill="#F59E0B">&#x2605;</tspan> <tspan fill="#CBD5E1" font-weight="600">7</tspan> &#x2022; updated 1mo ago
+      </text>
+      <circle cx="1027.0" cy="314.0" r="25" fill="none" stroke="#1e293b" stroke-width="4.5" />
+      <circle cx="1027.0" cy="314.0" r="25" fill="none" stroke="#22D3EE" stroke-width="4.5" stroke-dasharray="131.95 157.08" stroke-linecap="round" transform="rotate(-90 1027.0 314.0)" />
+      <text x="1027.0" y="318.5" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#F1F5F9">84%</text>
+      <text x="1027" y="354" text-anchor="middle" class="mono" font-size="9.5" fill="#64748B">Python</text>
     </g>
   </g>
-
-  <!-- Outer Glowing Frame -->
-  <rect x="3" y="3" width="1174" height="544" rx="15" fill="none" stroke="url(#accent)" stroke-width="2.5" opacity="0.55" filter="url(#glow8)" />
-  <rect x="3" y="3" width="1174" height="544" rx="15" fill="none" stroke="url(#accent)" stroke-width="1.4" />
+  <!-- Faint 1px inner bevel -->
+  <rect x="3" y="3" width="1094" height="414" rx="11.5" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+  <rect x="3" y="3" width="1094" height="414" rx="11" fill="none" stroke="url(#proj-accent)" stroke-width="2.4" opacity="0.35" filter="url(#proj-glow8)" />
+  <rect x="2" y="2" width="1096" height="416" rx="12" fill="none" stroke="url(#proj-accent)" stroke-width="1.2" />
 </svg>

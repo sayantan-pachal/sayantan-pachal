@@ -5,12 +5,21 @@ on:
     - cron: '0 0 * * *'
   push:
     paths:
-      - 'projects.json'
+      - 'theme.py'
+      - 'build_metrics.py'
       - 'build_projects.py'
+      - 'build_profile.py'
+      - 'projects.json'
+      - 'homeIntroPicture.jpg'
+      - 'assets/portrait.*'
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: generate-github-metrics
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -22,23 +31,40 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.12'
 
-      - name: Run Builder Scripts
+      - name: Validate METRICS_TOKEN Secret
         env:
           METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
         run: |
           if [ -z "$METRICS_TOKEN" ]; then
-            echo "::error::Repository secret METRICS_TOKEN is not configured. Add a Personal Access Token with access to the profile metrics query."
+            echo "::error::Repository secret METRICS_TOKEN is not configured. Add a Personal Access Token with access to the profile metrics GraphQL query."
             exit 1
           fi
-          python build_metrics.py
+
+      - name: Install Optional Portrait Dependency
+        run: python -m pip install --quiet pillow
+
+      - name: Generate Profile, Tech Stack, Buttons & Projects SVGs
+        run: |
+          python build_profile.py
           python build_projects.py
 
-      - name: Commit and Push SVGs
+      - name: Generate Live GitHub Metrics, Streak, Langs & Activity Skyline SVGs
+        env:
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+        run: python build_metrics.py
+
+      - name: Commit and Push Generated SVGs
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          git add assets/stats.svg assets/streak.svg assets/langs.svg assets/projects.svg
-          git commit -m "chore: auto-update dynamic github metrics and projects" || exit 0
+          git add assets/profile.svg assets/tech-stack.svg assets/btn-portfolio.svg assets/btn-linkedin.svg assets/btn-email.svg assets/stats.svg assets/streak.svg assets/langs.svg assets/projects.svg assets/activity.svg
+          if git diff --staged --quiet; then
+            echo "No SVG changes to commit."
+            exit 0
+          fi
+          git commit -m "chore: auto-update profile, metrics, projects, and activity SVGs"
           git push
