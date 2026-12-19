@@ -1,7 +1,7 @@
 """Generate paired dark/light profile.exe, tech-stack, and taskbar button SVGs.
 
 Outputs in assets/:
-- profile-dark.svg & profile-light.svg (halftone dot-matrix portrait <-> Sp orbital logo)
+- profile-dark.svg & profile-light.svg (dot-matrix portrait <-> fine dotted Sp logo morph)
 - tech-stack-dark.svg & tech-stack-light.svg (15 monochrome vector brand logo icons)
 - btn-portfolio-{dark,light}.svg
 - btn-linkedin-{dark,light}.svg
@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 import os
-from typing import List, Optional, Tuple
+from typing import List, Tuple
 
 import theme
 
@@ -31,6 +31,7 @@ def find_portrait_path() -> str:
     raise FileNotFoundError(
         f"No portrait image found. Checked: {', '.join(PORTRAIT_CANDIDATES)}"
     )
+
 
 # Exact row data & y baselines (21px step, strictly increasing, no overlap/clipping)
 SPEC_ROWS: List[Tuple[int, str, str]] = [
@@ -58,27 +59,53 @@ CONTACT_ROWS: List[Tuple[int, str, str, str]] = [
     (570, "Grid.Instagram", "https://www.instagram.com/sayantan_pachal/", "https://www.instagram.com/sayantan_pachal/"),
 ]
 
+LOGO_PNG_PATH = "logo.png"
+VIEW_X, VIEW_Y, VIEW_W, VIEW_H = 36.0, 84.0, 400.0, 512.0
+VIEW_CX, VIEW_CY = VIEW_X + VIEW_W / 2.0, VIEW_Y + VIEW_H / 2.0
+LOGO_CY = 322.0
 
-def _lerp_hex(c1: Tuple[int, int, int], c2: Tuple[int, int, int], t: float) -> str:
+
+def _lerp_rgb(
+    c1: Tuple[int, int, int], c2: Tuple[int, int, int], t: float
+) -> Tuple[int, int, int]:
     t = max(0.0, min(1.0, t))
-    r = int(round(c1[0] + (c2[0] - c1[0]) * t))
-    g = int(round(c1[1] + (c2[1] - c1[1]) * t))
-    b = int(round(c1[2] + (c2[2] - c1[2]) * t))
-    return f"#{r:02x}{g:02x}{b:02x}"
+    return (
+        int(round(c1[0] + (c2[0] - c1[0]) * t)),
+        int(round(c1[1] + (c2[1] - c1[1]) * t)),
+        int(round(c1[2] + (c2[2] - c1[2]) * t)),
+    )
 
 
-def _build_portrait_dots(
+def _rgb_hex(rgb: Tuple[int, int, int]) -> str:
+    return f"#{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
+
+
+def _hex_to_rgb(hx: str) -> Tuple[int, int, int]:
+    h = hx.lstrip("#")
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+
+
+def _blend_hex(
+    bg: Tuple[int, int, int], fg: Tuple[int, int, int], alpha: float
+) -> str:
+    return _rgb_hex(_lerp_rgb(bg, fg, alpha))
+
+
+def _sample_portrait_dots(
     image_path: str,
-    x: float,
-    y: float,
-    w: float,
-    h: float,
     mode: str = "dark",
     cols: int = 48,
     rows: int = 62,
-) -> str:
-    """Convert homeIntroPicture.jpg into a halftone dot-matrix vector layer."""
+) -> List[Tuple[float, float, float, str]]:
+    """Exact reference halftone dot-matrix sampler (48x62, flat-top light vignette).
+
+    Pre-blends opacity onto tile_bg so each dot stays visually identical to the
+    reference render without needing extra per-dot opacity animations.
+    Returns list of (cx, cy, r, hex_color).
+    """
     from PIL import Image, ImageEnhance, ImageOps
+
+    x, y, w, h = VIEW_X, VIEW_Y, VIEW_W, VIEW_H
 
     with Image.open(image_path) as img:
         img = ImageOps.exif_transpose(img).convert("L")
@@ -95,19 +122,23 @@ def _build_portrait_dots(
 
         img = ImageEnhance.Contrast(img).enhance(1.35)
         img = img.resize((cols, rows), Image.Resampling.LANCZOS)
-        pixels = list(img.get_flattened_data() if hasattr(img, "get_flattened_data") else img.getdata())
+        pixels = list(
+            img.get_flattened_data()
+            if hasattr(img, "get_flattened_data")
+            else img.getdata()
+        )
 
     cell_x = w / cols
     cell_y = h / rows
+    t = theme.get_theme(mode)
+    bg_rgb = _hex_to_rgb(t.tile_bg)
 
-    # Dark: cyan-dark -> electric cyan -> mint emerald
-    # Light: slate-blue -> teal -> emerald
     if mode == "dark":
         c0, c1, c2 = (8, 145, 178), (34, 211, 238), (52, 211, 153)
     else:
         c0, c1, c2 = (51, 65, 85), (2, 132, 199), (13, 148, 136)
 
-    dots: List[str] = []
+    dots: List[Tuple[float, float, float, str]] = []
     for row in range(rows):
         ny = row / max(1, rows - 1)
         for col in range(cols):
@@ -116,74 +147,225 @@ def _build_portrait_dots(
             if mode == "dark":
                 val = lum
             else:
-                # Apply soft vignette on light mode so dark studio background fades cleanly
+                # Flat-top oval vignette: full contrast across face, soft fade on corners
                 dx = (nx - 0.50) * 1.92
                 dy = (ny - 0.45) * 1.65
-                vig = max(0.0, min(1.0, 1.0 - max(0.0, (dx * dx + dy * dy) ** 0.5 - 0.52) / 0.48))
+                vig = max(
+                    0.0,
+                    min(1.0, 1.0 - max(0.0, (dx * dx + dy * dy) ** 0.5 - 0.52) / 0.48),
+                )
                 val = (1.0 - lum) * vig
             if val < 0.14:
                 continue
 
-            # Scale radius smoothly from 0.9px to 3.3px
             norm = (val - 0.14) / 0.86
             r = 0.9 + (norm ** 0.92) * 2.4
             cx = x + (col + 0.5) * cell_x
             cy = y + (row + 0.5) * cell_y
 
-            if norm < 0.5:
-                color = _lerp_hex(c0, c1, norm * 2.0)
-            else:
-                color = _lerp_hex(c1, c2, (norm - 0.5) * 2.0)
-
+            fg = (
+                _lerp_rgb(c0, c1, norm * 2.0)
+                if norm < 0.5
+                else _lerp_rgb(c1, c2, (norm - 0.5) * 2.0)
+            )
             opacity = 0.32 + norm * 0.63
-            dots.append(
-                f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.2f}" '
-                f'fill="{color}" opacity="{opacity:.2f}" />'
+            color = _blend_hex(bg_rgb, fg, opacity)
+            dots.append((cx, cy, r, color))
+
+    return dots
+
+
+def _sample_logo_dots(
+    target_n: int,
+    logo_path: str = LOGO_PNG_PATH,
+    mode: str = "dark",
+) -> List[Tuple[float, float, float, str]]:
+    """Sample `target_n` fine, uniform-grid colored dots from logo.png.
+
+    Auto-matches grid density to `target_n` (preventing moire gaps) and scales
+    dot radius cleanly to the cell pitch with boosted contrast on light mode.
+    """
+    from PIL import Image
+
+    if not os.path.isfile(logo_path):
+        raise FileNotFoundError(
+            f"Required rasterized logo file not found: {logo_path}. "
+            "Place transparent logo.png (~800x672) in the repo root."
+        )
+
+    fit_w, fit_h = 356.0, 298.0
+    with Image.open(logo_path) as img:
+        rgba = img.convert("RGBA")
+        bbox = rgba.getbbox()
+        if bbox:
+            rgba = rgba.crop(bbox)
+        bw, bh = rgba.size
+        scale = min(fit_w / bw, fit_h / bh)
+        draw_w = bw * scale
+        draw_h = bh * scale
+        fit_x = VIEW_CX - draw_w / 2.0
+        fit_y = LOGO_CY - draw_h / 2.0
+        aspect = draw_w / draw_h
+
+        def sample_at_cols(cols: int) -> Tuple[List[Tuple[float, float, float, str]], float]:
+            rows = max(1, int(round(cols / aspect)))
+            resized = rgba.resize((cols, rows), Image.Resampling.LANCZOS)
+            pixels = list(
+                resized.get_flattened_data()
+                if hasattr(resized, "get_flattened_data")
+                else resized.getdata()
             )
+            cell_x = draw_w / cols
+            cell_y = draw_h / rows
+            pitch = min(cell_x, cell_y)
 
-    return "\n        ".join(dots)
+            # Fine crisp radius proportional to grid spacing (~39-41% of pitch)
+            base_r = max(1.35, min(2.35, pitch * (0.41 if mode == "light" else 0.38)))
+            accent_r = min(2.55, base_r * 1.08)
+
+            pts: List[Tuple[float, float, float, str]] = []
+            for row in range(rows):
+                for col in range(cols):
+                    rv, gv, bv, av = pixels[row * cols + col]
+                    if av < 80:
+                        continue
+                    # Carve dark #050b14 Sp serif lettering out as crisp negative space
+                    if max(rv, gv, bv) < 95:
+                        continue
+
+                    is_warm = rv > 165 and bv < 120
+                    if mode == "light":
+                        if is_warm:
+                            # Deepen yellow/gold into crisp amber-orange on #F8FAFC
+                            rv = int(rv * 0.85)
+                            gv = int(gv * 0.62)
+                            bv = int(bv * 0.35)
+                        else:
+                            # Deepen cyan/emerald stops for strong light-mode visibility
+                            rv = int(rv * 0.72)
+                            gv = int(gv * 0.75)
+                            bv = int(bv * 0.80)
+
+                    cx = fit_x + (col + 0.5) * cell_x
+                    cy = fit_y + (row + 0.5) * cell_y
+                    dist_norm = math.hypot((cx - VIEW_CX) / 150.0, (cy - LOGO_CY) / 112.0)
+                    dot_r = accent_r if (is_warm or dist_norm > 0.94) else base_r
+                    pts.append((cx, cy, dot_r, f"#{rv:02x}{gv:02x}{bv:02x}"))
+            return pts, pitch
+
+        # Find the tightest integer grid that yields >= target_n dots (avoids moire holes)
+        cols = max(34, int(round(math.sqrt(target_n * aspect / 0.54))))
+        best_pts, _ = sample_at_cols(cols)
+
+        while len(best_pts) < target_n and cols < 110:
+            cols += 1
+            best_pts, _ = sample_at_cols(cols)
+
+        while cols > 32:
+            smaller_pts, _ = sample_at_cols(cols - 1)
+            if len(smaller_pts) >= target_n:
+                cols -= 1
+                best_pts = smaller_pts
+            else:
+                break
+
+    if not best_pts:
+        raise RuntimeError(f"No usable opaque logo pixels found in {logo_path}.")
+
+    if len(best_pts) == target_n:
+        return best_pts
+    if len(best_pts) > target_n:
+        step = len(best_pts) / target_n
+        return [best_pts[int(i * step)] for i in range(target_n)]
+
+    result = list(best_pts)
+    while len(result) < target_n:
+        result.append(best_pts[len(result) % len(best_pts)])
+    return result[:target_n]
 
 
-def _build_halo_dots(x: float, y: float, w: float, h: float, mode: str = "dark") -> str:
-    """Radial glowing halftone dot-matrix field behind the Sp orbital logo."""
-    cols, rows = 26, 34
-    cell_x = w / cols
-    cell_y = h / rows
-    mid_x = x + w / 2.0
-    mid_y = y + h / 2.0 - 20.0
-    max_d = math.hypot(w * 0.52, h * 0.46)
+def _spatial_sort(
+    dots: List[Tuple[float, float, float, str]]
+) -> List[Tuple[float, float, float, str]]:
+    """Sort dots into 24 polar-angle bands for sweeping cohesive morph motion."""
+    def key(d: Tuple[float, float, float, str]) -> Tuple[int, float]:
+        cx, cy = d[0], d[1]
+        ang = math.atan2(cy - VIEW_CY, cx - VIEW_CX)
+        band = int(((ang + math.pi) / (2.0 * math.pi)) * 24.0)
+        dist = math.hypot(cx - VIEW_CX, cy - VIEW_CY)
+        return (band, dist)
 
-    if mode == "dark":
-        c_inner, c_outer = (34, 211, 238), (52, 211, 153)
-    else:
-        c_inner, c_outer = (2, 132, 199), (5, 150, 105)
-
-    dots: List[str] = []
-    for row in range(rows):
-        for col in range(cols):
-            cx = x + (col + 0.5) * cell_x
-            cy = y + (row + 0.5) * cell_y
-            d = math.hypot(cx - mid_x, cy - mid_y) / max_d
-            if d > 1.05:
-                continue
-            strength = max(0.0, 1.0 - d)
-            r = 0.8 + strength * 2.0
-            op = 0.07 + strength * (0.30 if mode == "dark" else 0.22)
-            color = _lerp_hex(c_inner, c_outer, min(1.0, d))
-            dots.append(
-                f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.2f}" fill="{color}" opacity="{op:.2f}" />'
-            )
-    return "\n        ".join(dots)
+    return sorted(dots, key=key)
 
 
-def build_profile_svg(output_path: str, mode: str = "dark") -> None:
+def _fmt1(v: float) -> str:
+    """Compact 1-decimal coordinate formatting (keeps 48x62 grid razor-straight)."""
+    s = f"{v:.1f}"
+    return s[:-2] if s.endswith(".0") else s
+
+
+def _fmt_kt(v: float) -> str:
+    s = f"{v:.2f}".rstrip("0").rstrip(".")
+    return s[1:] if s.startswith("0.") else (s or "0")
+
+
+def _build_morph_circles(
+    portrait_dots: List[Tuple[float, float, float, str]],
+    logo_dots: List[Tuple[float, float, float, str]],
+) -> str:
+    """Emit shared `<circle>` elements with pure GitHub-safe 12s SMIL morph animations."""
+    p_sorted = _spatial_sort(portrait_dots)
+    l_sorted = _spatial_sort(logo_dots)
+    n = min(len(p_sorted), len(l_sorted))
+    max_dist = math.hypot(VIEW_W * 0.5, VIEW_H * 0.5)
+    splines = "0 0 1 1;.45 0 .2 1;0 0 1 1;.45 0 .2 1;0 0 1 1"
+
+    lines: List[str] = []
+    for i in range(n):
+        px, py, pr, pc = p_sorted[i]
+        lx, ly, lr, lc = l_sorted[i]
+
+        # Radial stagger in [0.0, 0.06] so rearrangement sweeps smoothly outward
+        dist_norm = min(1.0, math.hypot(px - VIEW_CX, py - VIEW_CY) / max_dist)
+        d = round(dist_norm * 0.06, 2)
+        kt = f"0;{_fmt_kt(0.26 + d)};{_fmt_kt(0.42 + d)};{_fmt_kt(0.72 + d)};{_fmt_kt(0.88 + d)};1"
+
+        pxs, pys = _fmt1(px), _fmt1(py)
+        dxs, dys = _fmt1(lx - px), _fmt1(ly - py)
+        prs, lrs = _fmt1(pr), _fmt1(lr)
+
+        anim_r = (
+            f'<animate attributeName="r" values="{prs};{prs};{lrs};{lrs};{prs};{prs}" keyTimes="{kt}" dur="12s" repeatCount="indefinite"/>'
+            if abs(pr - lr) >= 0.15
+            else ""
+        )
+        anim_fill = (
+            f'<animate attributeName="fill" values="{pc};{pc};{lc};{lc};{pc};{pc}" keyTimes="{kt}" dur="12s" repeatCount="indefinite"/>'
+            if pc != lc
+            else ""
+        )
+        lines.append(
+            f'<circle cx="{pxs}" cy="{pys}" r="{prs}" fill="{pc}">'
+            f'<animateTransform attributeName="transform" type="translate" values="0 0;0 0;{dxs} {dys};{dxs} {dys};0 0;0 0" keyTimes="{kt}" calcMode="spline" keySplines="{splines}" dur="12s" repeatCount="indefinite"/>'
+            f"{anim_r}"
+            f"{anim_fill}"
+            f"</circle>"
+        )
+
+    return "\n".join(lines)
+
+
+def build_profile_svg(output_path: str, mode: str = "dark") -> Tuple[int, float, float, float]:
     t = theme.get_theme(mode)
     width, height = 1180, 630
     u = f"profile-{t.mode}"
 
     portrait_path = find_portrait_path()
-    portrait_dots = _build_portrait_dots(portrait_path, 36, 84, 400, 512, mode=t.mode, cols=48, rows=62)
-    halo_dots = _build_halo_dots(36, 84, 400, 512, mode=t.mode)
+    portrait_dots = _sample_portrait_dots(portrait_path, mode=t.mode, cols=48, rows=62)
+    logo_dots = _sample_logo_dots(
+        target_n=len(portrait_dots), logo_path=LOGO_PNG_PATH, mode=t.mode
+    )
+    morph_circles_svg = _build_morph_circles(portrait_dots, logo_dots)
 
     spec_lines = [
         theme.dotted_leader_row(470, 1125, y, k, v, font_size=13.5, mode=t.mode)
@@ -197,45 +379,13 @@ def build_profile_svg(output_path: str, mode: str = "dark") -> None:
     pill_bg = "rgba(37,99,235,0.22)" if t.mode == "dark" else "rgba(2,132,199,0.12)"
     pill_stroke = "rgba(96,165,250,0.35)" if t.mode == "dark" else "rgba(2,132,199,0.38)"
     pill_text = "#60A5FA" if t.mode == "dark" else "#0369A1"
-    badge_bg = "rgba(4,7,15,0.80)" if t.mode == "dark" else "rgba(255,255,255,0.88)"
+    badge_bg = "rgba(4,7,15,0.84)" if t.mode == "dark" else "rgba(255,255,255,0.92)"
     badge_stroke = "rgba(34,211,238,0.45)" if t.mode == "dark" else "rgba(2,132,199,0.42)"
-    scan_color = "#22D3EE" if t.mode == "dark" else "#0284C7"
-    scan_color2 = "#34D399" if t.mode == "dark" else "#059669"
 
     content = f"""  <defs>
-    <linearGradient id="{u}-scanGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="{scan_color}" stop-opacity="0" />
-      <stop offset="50%" stop-color="{scan_color}" stop-opacity="0.22" />
-      <stop offset="100%" stop-color="{scan_color2}" stop-opacity="0" />
-    </linearGradient>
-
-    <!-- Exact canonical Sp orbital logo gradients (verbatim from logo.svg) -->
-    <linearGradient id="blueShade" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0284c7" />
-      <stop offset="100%" stop-color="#06b6d4" />
-    </linearGradient>
-    <linearGradient id="blueToGreen" x1="0%" y1="20%" x2="100%" y2="80%">
-      <stop offset="0%" stop-color="#06b6d4" />
-      <stop offset="55%" stop-color="#10b981" />
-      <stop offset="100%" stop-color="#34d399" />
-    </linearGradient>
-    <linearGradient id="orangeToYellow" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f97316" />
-      <stop offset="50%" stop-color="#f59e0b" />
-      <stop offset="100%" stop-color="#facc15" />
-    </linearGradient>
-    <linearGradient id="orbitStroke" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#06b6d4" />
-      <stop offset="50%" stop-color="#10b981" />
-      <stop offset="100%" stop-color="#f59e0b" />
-    </linearGradient>
-    <clipPath id="{u}-mainOvalClip">
-      <ellipse cx="250" cy="215" rx="230" ry="152" transform="rotate(14 250 215)" />
-    </clipPath>
     <clipPath id="{u}-visualClip">
       <rect x="36" y="84" width="400" height="512" rx="10" />
     </clipPath>
-    <rect id="{u}-tvlight" width="3.5" height="3.5" rx="1.2" fill="{t.cyan}" />
   </defs>
 
     <!-- Left Panel: VISUAL.MAP -->
@@ -256,48 +406,20 @@ def build_profile_svg(output_path: str, mode: str = "dark") -> None:
         <line x1="356" y1="84" x2="356" y2="596" />
       </g>
 
-      <!-- VISUAL 1: Halftone Dot-Matrix Portrait (from homeIntroPicture.jpg) -->
+      <!-- Shared Dot-Rearrangement Morph Pool (Portrait <-> Sp Logo, No Scanline) -->
+      {morph_circles_svg}
+
+      <!-- Synced Bottom Caption Pills (12s cycle matching morph) -->
       <g opacity="1">
-        <animate attributeName="opacity" values="1;1;0;0;1" keyTimes="0.00;0.42;0.50;0.92;1.00" dur="14s" begin="2.0s" repeatCount="indefinite" />
-        {portrait_dots}
+        <animate attributeName="opacity" values="1;1;0;0;1;1" keyTimes="0;0.28;0.38;0.74;0.84;1" dur="12s" repeatCount="indefinite" />
         <rect x="48" y="556" width="192" height="24" rx="4" fill="{badge_bg}" stroke="{badge_stroke}" stroke-width="1" />
         <text x="60" y="572" font-size="10" letter-spacing="2" fill="{t.cyan}">ID // SAYANTAN.PACHAL</text>
       </g>
-
-      <!-- VISUAL 2: Exact Multi-Gradient Sp Orbital Logo over Radial Dot-Matrix Halo -->
       <g opacity="0">
-        <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0.00;0.42;0.50;0.92;1.00" dur="14s" begin="2.0s" repeatCount="indefinite" />
-        {halo_dots}
-        <svg x="46" y="170" width="380" height="320" viewBox="0 0 500 420">
-          <g clip-path="url(#{u}-mainOvalClip)">
-            <rect x="-50" y="-50" width="600" height="265" transform="rotate(-35 255 210)" fill="url(#blueShade)" />
-            <rect x="-50" y="210" width="600" height="300" transform="rotate(-35 255 210)" fill="url(#orangeToYellow)" />
-            <ellipse cx="255" cy="210" rx="225" ry="132" transform="rotate(-35 255 210)" fill="url(#blueToGreen)" stroke="#050b14" stroke-width="2" stroke-opacity="0.25" />
-          </g>
-          <ellipse cx="250" cy="215" rx="230" ry="152" transform="rotate(14 250 215)" fill="none" stroke="#ffffff" stroke-opacity="0.2" stroke-width="2" />
-          <ellipse cx="255" cy="210" rx="225" ry="132" transform="rotate(-35 255 210)" fill="none" stroke="url(#orbitStroke)" stroke-width="6" />
-          <path d="M 0 -38 Q 3 -7 38 0 Q 3 7 0 38 Q -3 7 -38 0 Q -3 -7 0 -38 Z" transform="translate(448, 92)" fill="url(#orangeToYellow)" stroke="#050b14" stroke-width="2.5" />
-          <path d="M 0 -38 Q 3 -7 38 0 Q 3 7 0 38 Q -3 7 -38 0 Q -3 -7 0 -38 Z" transform="translate(62, 336)" fill="url(#blueToGreen)" stroke="#050b14" stroke-width="2.5" />
-          <text x="252" y="262" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="175" font-weight="500" fill="#050b14" letter-spacing="-2">Sp</text>
-        </svg>
-        <text x="236" y="572" text-anchor="middle" font-size="10" letter-spacing="2.5" fill="{t.emerald}">ORION // CORE.IDENTITY</text>
+        <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.34;0.44;0.72;0.82;1" dur="12s" repeatCount="indefinite" />
+        <rect x="132" y="556" width="208" height="24" rx="4" fill="{badge_bg}" stroke="{t.emerald}" stroke-opacity="0.45" stroke-width="1" />
+        <text x="236" y="572" text-anchor="middle" font-size="10" letter-spacing="2.2" fill="{t.emerald}">ORION // CORE.IDENTITY</text>
       </g>
-
-      <!-- Floating Transition Particle Dots -->
-      <g opacity="0">
-        <animate attributeName="opacity" values="0;0.9;0;0;0.9;0" keyTimes="0.00;0.46;0.54;0.88;0.96;1.00" dur="14s" begin="2.0s" repeatCount="indefinite" />
-        <use href="#{u}-tvlight" x="110" y="180" />
-        <use href="#{u}-tvlight" x="340" y="210" />
-        <use href="#{u}-tvlight" x="150" y="420" />
-        <use href="#{u}-tvlight" x="310" y="450" />
-        <use href="#{u}-tvlight" x="236" y="140" />
-        <use href="#{u}-tvlight" x="236" y="510" />
-      </g>
-
-      <!-- Subtle Scanline Sweep -->
-      <rect x="36" y="84" width="400" height="58" fill="url(#{u}-scanGrad)">
-        <animateTransform attributeName="transform" type="translate" values="0 -58; 0 512; 0 -58" dur="7s" repeatCount="indefinite" />
-      </rect>
     </g>
 
     <!-- Corner HUD Brackets -->
@@ -348,6 +470,11 @@ def build_profile_svg(output_path: str, mode: str = "dark") -> None:
     with open(output_path, "w", encoding="utf-8") as f:
         f.write(svg)
 
+    max_pr = max(d[2] for d in portrait_dots)
+    max_lr = max(d[2] for d in logo_dots)
+    size_kb = os.path.getsize(output_path) / 1024.0
+    return (len(portrait_dots), max_pr, max_lr, size_kb)
+
 
 # 15 recognizable monochrome vector brand marks (all inline <path>/<g>, viewBox 0 0 24 24)
 BRAND_ICONS: List[Tuple[str, str]] = [
@@ -384,15 +511,15 @@ def build_tech_stack_svg(output_path: str, mode: str = "dark") -> None:
         iy = y + (pill_h - 22) / 2.0
         body = svg_body.replace("{JS_CUTOUT}", t.pill_bg)
         items.append(
-            f'  <g>\n'
-            f'    <title>{theme.esc(label)}</title>\n'
+            f"  <g>\n"
+            f"    <title>{theme.esc(label)}</title>\n"
             f'    <rect x="{x}" y="{y}" width="{pill_w}" height="{pill_h}" rx="9" '
             f'fill="{t.pill_bg}" stroke="{t.pill_border}" stroke-width="1" />\n'
             f'    <rect x="{x + 1}" y="{y + 1}" width="{pill_w - 2}" height="{pill_h / 2:.1f}" rx="8" '
             f'fill="#ffffff" fill-opacity="{"0.03" if t.mode == "dark" else "0.45"}" />\n'
             f'    <svg x="{ix:.1f}" y="{iy:.1f}" width="22" height="22" viewBox="0 0 24 24" '
             f'fill="{icon_color}" color="{icon_color}">{body}</svg>\n'
-            f'  </g>'
+            f"  </g>"
         )
 
     svg = (
@@ -485,7 +612,13 @@ def build_taskbar_buttons(mode: str = "dark") -> None:
 
 def main() -> None:
     for mode in ("dark", "light"):
-        build_profile_svg(os.path.join("assets", f"profile-{mode}.svg"), mode=mode)
+        n, max_pr, max_lr, size_kb = build_profile_svg(
+            os.path.join("assets", f"profile-{mode}.svg"), mode=mode
+        )
+        print(
+            f"[profile-{mode}.svg] dots={n}, max_portrait_r={max_pr:.2f}px, "
+            f"max_logo_r={max_lr:.2f}px, size={size_kb:.1f} KB"
+        )
         build_tech_stack_svg(os.path.join("assets", f"tech-stack-{mode}.svg"), mode=mode)
         build_taskbar_buttons(mode=mode)
     print("Generated paired dark/light profile, tech-stack, and taskbar button SVGs.")
