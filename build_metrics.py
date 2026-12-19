@@ -12,9 +12,12 @@ error reporting, and required-field validation.
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import os
+import re
+import sys
 import urllib.error
 import urllib.request
 import warnings
@@ -24,7 +27,36 @@ from typing import Dict, List, Optional, Tuple
 import theme
 
 USERNAME = "sayantan-pachal"
+USER_TOKEN_ENV_VARS = ("GH_PAT", "METRICS_TOKEN", "GH_TOKEN")
 TOKEN_ENV_VARS = ("GH_PAT", "METRICS_TOKEN", "GH_TOKEN", "GITHUB_TOKEN")
+
+LANG_COLORS: Dict[str, str] = {
+    "JavaScript": "#f1e05a",
+    "TypeScript": "#3178c6",
+    "Python": "#3572A5",
+    "HTML": "#e34c26",
+    "CSS": "#663399",
+    "Java": "#b07219",
+    "C++": "#f34b7d",
+    "C": "#555555",
+    "C#": "#178600",
+    "Go": "#00ADD8",
+    "Rust": "#dea584",
+    "Shell": "#89e051",
+    "Dockerfile": "#384d54",
+    "Jupyter Notebook": "#DA5B0B",
+    "SCSS": "#c6538c",
+    "Vue": "#41b883",
+    "PHP": "#4F5D95",
+    "Ruby": "#701516",
+    "Kotlin": "#A97BFF",
+    "Swift": "#F05138",
+    "Dart": "#00B4AB",
+}
+
+
+class IntegrationForbiddenError(RuntimeError):
+    """Raised when a scoped installation GITHUB_TOKEN lacks cross-repo GraphQL access."""
 
 query = """
 query($login: String!) {
@@ -53,23 +85,56 @@ query($login: String!) {
 """
 
 
-def fetch_data() -> dict:
-    token = None
-    for env_var in TOKEN_ENV_VARS:
-        token = os.environ.get(env_var)
-        if token:
-            break
-    if not token:
-        raise RuntimeError(
-            "GitHub authentication token is missing. Configure the repository "
-            "secret METRICS_TOKEN with a Personal Access Token."
+def _resolve_tokens() -> Tuple[Optional[str], Optional[str], Optional[str]]:
+    """Return (user_token, user_token_var, installation_token)."""
+    for env_var in USER_TOKEN_ENV_VARS:
+        val = (os.environ.get(env_var) or "").strip()
+        if val:
+            return val, env_var, (os.environ.get("GITHUB_TOKEN") or "").strip() or None
+    inst = (os.environ.get("GITHUB_TOKEN") or "").strip() or None
+    return None, None, inst
+
+
+def fetch_data(force_public: bool = False) -> Tuple[dict, str]:
+    """Fetch profile metrics. Returns (normalized_user_dict, mode_label).
+
+    Modes:
+    - 'graphql' when a user PAT (GH_PAT/METRICS_TOKEN/GH_TOKEN) succeeds.
+    - 'public' when --public is passed, no user PAT is set, or a scoped
+      GITHUB_TOKEN hits FORBIDDEN / Resource not accessible by integration.
+
+    Bad/expired credentials (HTTP 401, UNAUTHENTICATED, Bad credentials) always
+    raise loudly and never silently fall back.
+    """
+    user_token, user_var, inst_token = _resolve_tokens()
+
+    if force_public:
+        print(
+            "Warning: --public flag specified; using live public GitHub data "
+            "(private repos and private contributions are excluded until METRICS_TOKEN is added).",
+            file=sys.stderr,
         )
+        return fetch_public_data(token=inst_token), "public"
+
+    if user_token:
+        token_to_use = user_token
+        is_installation = False
+    elif inst_token:
+        token_to_use = inst_token
+        is_installation = True
+    else:
+        print(
+            "Warning: No GH_PAT, METRICS_TOKEN, or GH_TOKEN set; falling back to live public "
+            "GitHub data (private repos and private contributions are excluded until METRICS_TOKEN is added).",
+            file=sys.stderr,
+        )
+        return fetch_public_data(token=None), "public"
 
     req = urllib.request.Request(
         "https://api.github.com/graphql",
         data=json.dumps({"query": query, "variables": {"login": USERNAME}}).encode("utf-8"),
         headers={
-            "Authorization": f"Bearer {token}",
+            "Authorization": f"Bearer {token_to_use}",
             "Accept": "application/vnd.github+json",
             "User-Agent": "github-metrics-builder",
         },
@@ -81,12 +146,224 @@ def fetch_data() -> dict:
     except urllib.error.HTTPError as error:
         if error.code == 401:
             raise RuntimeError("GitHub rejected the authentication token (HTTP 401)") from error
+        if error.code == 403 and is_installation:
+            print(
+                "Warning: Scoped GITHUB_TOKEN received HTTP 403 on GraphQL; falling back to live "
+                "public GitHub data (private repos and private contributions are excluded until METRICS_TOKEN is added).",
+                file=sys.stderr,
+            )
+            return fetch_public_data(token=inst_token), "public"
         raise
 
-    return parse_graphql_payload(payload)
+    try:
+        parsed = parse_graphql_payload(payload, is_installation_token=is_installation)
+        return parsed, "graphql"
+    except IntegrationForbiddenError as exc:
+        print(
+            f"Warning: {exc} Falling back to live public GitHub data "
+            "(private repos and private contributions are excluded until METRICS_TOKEN is added).",
+            file=sys.stderr,
+        )
+        return fetch_public_data(token=inst_token), "public"
 
 
-def parse_graphql_payload(payload: dict) -> dict:
+def _rest_get_json(url: str, token: Optional[str] = None) -> Tuple[object, dict]:
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "github-metrics-builder",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+        resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+        return data, resp_headers
+
+
+def _parse_contributions_html(html: str) -> Tuple[int, List[dict]]:
+    """Parse GitHub's live public contributions calendar HTML into GraphQL-shaped weeks."""
+    total_match = re.search(
+        r'<h2[^>]*id="js-contribution-activity-description"[^>]*>(.*?)</h2>',
+        html,
+        re.S | re.I,
+    )
+    header_total: Optional[int] = None
+    if total_match:
+        num_m = re.search(r"([\d,]+)\s+contribution", total_match.group(1), re.I)
+        if num_m:
+            header_total = int(num_m.group(1).replace(",", ""))
+
+    # Map tooltip text by cell id
+    tip_map: Dict[str, int] = {}
+    for m in re.finditer(
+        r'<tool-tip[^>]*\bfor="([^"]+)"[^>]*>(.*?)</tool-tip>',
+        html,
+        re.S | re.I,
+    ):
+        cell_id = m.group(1)
+        tip_text = re.sub(r"<[^>]+>", "", m.group(2)).strip()
+        if tip_text.lower().startswith("no contribution"):
+            tip_map[cell_id] = 0
+        else:
+            cnt_m = re.match(r"^([\d,]+)\s+contribution", tip_text, re.I)
+            if cnt_m:
+                tip_map[cell_id] = int(cnt_m.group(1).replace(",", ""))
+
+    days: List[dict] = []
+    for m in re.finditer(r"<td\b([^>]*)>", html, re.S | re.I):
+        attrs = m.group(1)
+        date_m = re.search(r'\bdata-date="(\d{4}-\d{2}-\d{2})"', attrs)
+        if not date_m:
+            continue
+        dt_str = date_m.group(1)
+        id_m = re.search(r'\bid="([^"]+)"', attrs)
+        cell_id = id_m.group(1) if id_m else ""
+        if cell_id in tip_map:
+            count = tip_map[cell_id]
+        else:
+            lvl_m = re.search(r'\bdata-level="(\d)"', attrs)
+            count = int(lvl_m.group(1)) if lvl_m else 0
+        days.append({"date": dt_str, "contributionCount": count})
+
+    if not days:
+        raise RuntimeError(
+            "Unable to parse public contributions calendar HTML from GitHub "
+            "(no data-date cells found)."
+        )
+
+    days.sort(key=lambda d: d["date"])
+    weeks: List[dict] = []
+    for i in range(0, len(days), 7):
+        weeks.append({"contributionDays": days[i : i + 7]})
+
+    computed_total = sum(d["contributionCount"] for d in days)
+    final_total = header_total if header_total is not None else computed_total
+    return final_total, weeks
+
+
+def fetch_public_data(token: Optional[str] = None) -> dict:
+    """Fetch live public GitHub data using only Python stdlib urllib."""
+    user_info, _ = _rest_get_json(f"https://api.github.com/users/{USERNAME}", token=token)
+    if not isinstance(user_info, dict):
+        raise RuntimeError("Unexpected response from GitHub public user API.")
+    public_repos_count = int(user_info.get("public_repos", 0))
+
+    # Paginated public owner repositories
+    repos: List[dict] = []
+    page = 1
+    while True:
+        page_items, _ = _rest_get_json(
+            f"https://api.github.com/users/{USERNAME}/repos?per_page=100&type=owner&sort=updated&page={page}",
+            token=token,
+        )
+        if not isinstance(page_items, list) or not page_items:
+            break
+        for repo in page_items:
+            if not isinstance(repo, dict) or repo.get("fork"):
+                continue
+            repos.append(repo)
+        if len(page_items) < 100:
+            break
+        page += 1
+
+    repo_nodes: List[dict] = []
+    lang_rate_limited = False
+    for repo in repos:
+        stars = int(repo.get("stargazers_count", 0))
+        edges: List[dict] = []
+        lang_url = repo.get("languages_url")
+        if lang_url and not lang_rate_limited:
+            try:
+                lang_map, _ = _rest_get_json(lang_url, token=token)
+                if isinstance(lang_map, dict):
+                    for l_name, l_size in lang_map.items():
+                        edges.append(
+                            {
+                                "size": int(l_size),
+                                "node": {"name": str(l_name), "color": LANG_COLORS.get(str(l_name), "#64748b")},
+                            }
+                        )
+            except urllib.error.HTTPError as err:
+                if err.code in (403, 429):
+                    lang_rate_limited = True
+                    warnings.warn(
+                        "GitHub REST rate limit hit on languages_url; falling back to primary repo language.",
+                        RuntimeWarning,
+                        stacklevel=2,
+                    )
+                else:
+                    raise
+        if not edges and repo.get("language"):
+            p_lang = str(repo["language"])
+            edges.append(
+                {
+                    "size": 1000,
+                    "node": {"name": p_lang, "color": LANG_COLORS.get(p_lang, "#64748b")},
+                }
+            )
+        repo_nodes.append({"stargazers": {"totalCount": stars}, "languages": {"edges": edges}})
+
+    # PR & Issue totals via Search API (graceful fallback on rate limit)
+    total_prs = 0
+    total_issues = 0
+    for label, q in (("pr", f"author:{USERNAME}+type:pr"), ("issue", f"author:{USERNAME}+type:issue")):
+        try:
+            search_res, _ = _rest_get_json(
+                f"https://api.github.com/search/issues?q={q}&per_page=1",
+                token=token,
+            )
+            if isinstance(search_res, dict):
+                cnt = int(search_res.get("total_count", 0))
+                if label == "pr":
+                    total_prs = cnt
+                else:
+                    total_issues = cnt
+        except urllib.error.HTTPError as err:
+            if err.code in (403, 429):
+                warnings.warn(
+                    f"GitHub Search API rate limit hit for {label} count; defaulting to 0.",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
+            else:
+                raise
+
+    # Live public contribution calendar HTML
+    contrib_req = urllib.request.Request(
+        f"https://github.com/users/{USERNAME}/contributions",
+        headers={"User-Agent": "github-metrics-builder"},
+        method="GET",
+    )
+    with urllib.request.urlopen(contrib_req, timeout=30) as resp:
+        contrib_html = resp.read().decode("utf-8", errors="replace")
+    total_contribs, weeks = _parse_contributions_html(contrib_html)
+
+    print(
+        f"Public mode fetched: {public_repos_count} public repos, {total_prs} PRs, "
+        f"{total_issues} issues, {total_contribs} contributions in the last year "
+        "(note: Total Commits uses public contribution calendar total in public mode)."
+    )
+
+    return {
+        "repositories": {
+            "totalCount": public_repos_count,
+            "nodes": repo_nodes,
+        },
+        "pullRequests": {"totalCount": total_prs},
+        "issues": {"totalCount": total_issues},
+        "contributionsCollection": {
+            "totalCommitContributions": total_contribs,
+            "restrictedContributionsCount": 0,
+            "contributionCalendar": {
+                "totalContributions": total_contribs,
+                "weeks": weeks,
+            },
+        },
+    }
+
+
+def parse_graphql_payload(payload: dict, is_installation_token: bool = False) -> dict:
     """Validate GraphQL payload with fatal-vs-partial error handling."""
     errors = payload.get("errors") or []
 
@@ -112,6 +389,17 @@ def parse_graphql_payload(payload: dict) -> dict:
     ]
     if fatal_errors:
         raise RuntimeError(f"GitHub GraphQL authentication failed: {'; '.join(fatal_errors)}")
+
+    forbidden_errors = [
+        detail
+        for detail, error_type, message in formatted_errors
+        if error_type == "FORBIDDEN"
+        or "resource not accessible by integration" in message.lower()
+    ]
+    if is_installation_token and forbidden_errors:
+        raise IntegrationForbiddenError(
+            f"Scoped GITHUB_TOKEN hit GraphQL integration restriction: {'; '.join(forbidden_errors)}."
+        )
 
     data = payload.get("data")
     if not isinstance(data, dict) or not isinstance(data.get("user"), dict):
@@ -622,9 +910,14 @@ def render_activity_svg(weeks: List[dict], total_contribs: int, mode: str = "dar
     )
 
 
-def build_svgs(data: Optional[dict] = None, output_dir: str = "assets") -> None:
+def build_svgs(
+    data: Optional[dict] = None,
+    output_dir: str = "assets",
+    force_public: bool = False,
+) -> str:
+    mode_used = "provided"
     if data is None:
-        data = fetch_data()
+        data, mode_used = fetch_data(force_public=force_public)
 
     contribs = data["contributionsCollection"]
     repos = data["repositories"]["nodes"]
@@ -703,8 +996,20 @@ def build_svgs(data: Optional[dict] = None, output_dir: str = "assets") -> None:
         with open(os.path.join(output_dir, f"activity-{mode}.svg"), "w", encoding="utf-8") as f:
             f.write(render_activity_svg(cal, total_contribs, mode=mode))
 
-    print(f"Generated paired dark/light stats, streak, langs, and activity SVGs in {output_dir}.")
+    print(f"Generated paired dark/light stats, streak, langs, and activity SVGs in {output_dir} (mode={mode_used}).")
+    return mode_used
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Build GitHub metrics, streak, langs, and activity SVGs.")
+    parser.add_argument(
+        "--public",
+        action="store_true",
+        help="Fetch live public GitHub data without requiring a Personal Access Token.",
+    )
+    args = parser.parse_args()
+    build_svgs(force_public=args.public)
 
 
 if __name__ == "__main__":
-    build_svgs()
+    main()
