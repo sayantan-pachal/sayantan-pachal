@@ -15,7 +15,6 @@ query($login: String!) {
     repositories(first: 100, isFork: false, ownerAffiliations: OWNER) {
       totalCount
       nodes {
-        stargazers { totalCount }
         languages(first: 10, orderBy: {field: SIZE, direction: DESC}) {
           edges { size node { name color } }
         }
@@ -34,6 +33,30 @@ query($login: String!) {
   }
 }
 """
+
+def fetch_public_star_count():
+    total_stars = 0
+    page = 1
+    while True:
+        req = urllib.request.Request(
+            f"https://api.github.com/users/{USERNAME}/repos?type=owner&per_page=100&page={page}",
+            headers={
+                "Accept": "application/vnd.github+json",
+                "User-Agent": "github-metrics-builder",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=30) as response:
+            repositories = json.loads(response.read().decode())
+        if not isinstance(repositories, list):
+            raise RuntimeError("GitHub REST API returned an invalid repository list.")
+        total_stars += sum(
+            repo.get("stargazers_count", 0)
+            for repo in repositories
+            if isinstance(repo, dict) and not repo.get("fork", False)
+        )
+        if len(repositories) < 100:
+            return total_stars
+        page += 1
 
 def fetch_data():
     token = None
@@ -120,9 +143,6 @@ def fetch_data():
             if not isinstance(repo, dict):
                 missing.append(f"user.repositories.nodes.{index}")
                 continue
-            stargazers = repo.get("stargazers")
-            if not isinstance(stargazers, dict) or stargazers.get("totalCount") is None:
-                missing.append(f"user.repositories.nodes.{index}.stargazers.totalCount")
             languages = repo.get("languages")
             edges = languages.get("edges") if isinstance(languages, dict) else None
             if not isinstance(edges, list):
@@ -193,7 +213,7 @@ def fetch_data():
             RuntimeWarning,
             stacklevel=2,
         )
-    return user
+    return user, fetch_public_star_count()
 
 def format_date_range(start_str, end_str):
     if not start_str or not end_str: return "Present"
@@ -204,12 +224,11 @@ def format_date_range(start_str, end_str):
     return f"{start.strftime('%b %Y')} - {end.strftime('%b %Y')}"
 
 def build_svgs():
-    data = fetch_data()
+    data, total_stars = fetch_data()
     contribs = data["contributionsCollection"]
     repos = data["repositories"]["nodes"]
 
     # 1. PROCESS STATS
-    total_stars = sum(r["stargazers"]["totalCount"] for r in repos)
     total_commits = contribs["totalCommitContributions"] + contribs["restrictedContributionsCount"]
     total_prs = data["pullRequests"]["totalCount"]
     total_issues = data["issues"]["totalCount"]
