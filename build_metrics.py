@@ -31,7 +31,6 @@ query($login: String!) {
     repositories(first: 100, isFork: false, ownerAffiliations: OWNER) {
       totalCount
       nodes {
-        stargazers { totalCount }
         languages(first: 10, orderBy: {field: SIZE, direction: DESC}) {
           edges { size node { name color } }
         }
@@ -51,6 +50,32 @@ query($login: String!) {
 }
 """
 
+<<<<<<< HEAD
+=======
+def fetch_public_star_count():
+    total_stars = 0
+    page = 1
+    while True:
+        req = urllib.request.Request(
+            f"https://api.github.com/users/{USERNAME}/repos?type=owner&per_page=100&page={page}",
+            headers={
+                "Accept": "application/vnd.github+json",
+                "User-Agent": "github-metrics-builder",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=30) as response:
+            repositories = json.loads(response.read().decode())
+        if not isinstance(repositories, list):
+            raise RuntimeError("GitHub REST API returned an invalid repository list.")
+        total_stars += sum(
+            repo.get("stargazers_count", 0)
+            for repo in repositories
+            if isinstance(repo, dict) and not repo.get("fork", False)
+        )
+        if len(repositories) < 100:
+            return total_stars
+        page += 1
+>>>>>>> e30ea5e95da643adbfc30377504d52696c462e80
 
 def fetch_data():
     token = None
@@ -146,9 +171,6 @@ def parse_graphql_payload(payload: dict) -> dict:
             if not isinstance(repo, dict):
                 missing.append(f"user.repositories.nodes.{index}")
                 continue
-            stargazers = repo.get("stargazers")
-            if not isinstance(stargazers, dict) or stargazers.get("totalCount") is None:
-                missing.append(f"user.repositories.nodes.{index}.stargazers.totalCount")
             languages = repo.get("languages")
             edges = languages.get("edges") if isinstance(languages, dict) else None
             if not isinstance(edges, list):
@@ -219,7 +241,7 @@ def parse_graphql_payload(payload: dict) -> dict:
             RuntimeWarning,
             stacklevel=2,
         )
-    return user
+    return user, fetch_public_star_count()
 
 
 def format_date_range(start_str: Optional[str], end_str: Optional[str]) -> str:
@@ -231,6 +253,7 @@ def format_date_range(start_str: Optional[str], end_str: Optional[str]) -> str:
         return f"{start.strftime('%b %d')} - {end.strftime('%b %d, %Y')}"
     return f"{start.strftime('%b %Y')} - {end.strftime('%b %Y')}"
 
+<<<<<<< HEAD
 
 def compute_rank(stars: int, commits: int, prs: int, issues: int, repos: int) -> Tuple[str, str, float]:
     """Compute a transparent rank tier & ring fill fraction from live GitHub activity."""
@@ -605,11 +628,14 @@ def build_svgs(data: Optional[dict] = None, output_dir: str = "assets") -> None:
     if data is None:
         data = fetch_data()
 
+=======
+def build_svgs():
+    data, total_stars = fetch_data()
+>>>>>>> e30ea5e95da643adbfc30377504d52696c462e80
     contribs = data["contributionsCollection"]
     repos = data["repositories"]["nodes"]
 
     # 1. PROCESS STATS
-    total_stars = sum(r["stargazers"]["totalCount"] for r in repos)
     total_commits = contribs["totalCommitContributions"] + contribs["restrictedContributionsCount"]
     total_prs = data["pullRequests"]["totalCount"]
     total_issues = data["issues"]["totalCount"]
