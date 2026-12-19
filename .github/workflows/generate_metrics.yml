@@ -26,7 +26,7 @@ jobs:
 
       - name: Run Builder Scripts
         env:
-          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN || github.token }}
         run: |
           if [ -z "$METRICS_TOKEN" ]; then
             echo "::error::Repository secret METRICS_TOKEN is not configured. Add a Personal Access Token with access to the profile metrics query."
