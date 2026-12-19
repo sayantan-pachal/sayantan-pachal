@@ -93,16 +93,16 @@
     <text x="1152" y="70" text-anchor="end" font-family="ui-monospace,'Cascadia Mono','Cascadia Code',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="11"><tspan fill="#22D3EE" class="live-dot">&#x2022;</tspan><tspan fill="#22D3EE" font-weight="700"> SYNCED</tspan></text>
     <rect x="28" y="92" width="1124" height="14" rx="6" fill="#172233" />
     <g clip-path="url(#langs-dark-barclip)">
-      <rect x="28.0" y="92" width="911.9" height="14" fill="#f1e05a" />
-      <rect x="939.9" y="92" width="90.3" height="14" fill="#3572A5" />
-      <rect x="1030.2" y="92" width="76.8" height="14" fill="#e34c26" />
-      <rect x="1107.0" y="92" width="29.7" height="14" fill="#663399" />
-      <rect x="1136.6" y="92" width="15.0" height="14" fill="#3178c6" />
+      <rect x="28.0" y="92" width="909.8" height="14" fill="#f1e05a" />
+      <rect x="937.8" y="92" width="92.7" height="14" fill="#3572A5" />
+      <rect x="1030.5" y="92" width="76.6" height="14" fill="#e34c26" />
+      <rect x="1107.1" y="92" width="29.6" height="14" fill="#663399" />
+      <rect x="1136.7" y="92" width="14.9" height="14" fill="#3178c6" />
     </g>
     <rect x="28" y="92" width="1124" height="14" rx="6"
           fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="1" />
-    <circle cx="33.0" cy="133" r="4.5" fill="#f1e05a" /><text x="44.0" y="137" class="mono" font-size="12"><tspan fill="#F1F5F9" font-weight="600">JavaScript </tspan><tspan fill="#94A3B8">81.1%</tspan></text>
-    <circle cx="201.0" cy="133" r="4.5" fill="#3572A5" /><text x="212.0" y="137" class="mono" font-size="12"><tspan fill="#F1F5F9" font-weight="600">Python </tspan><tspan fill="#94A3B8">8.0%</tspan></text>
+    <circle cx="33.0" cy="133" r="4.5" fill="#f1e05a" /><text x="44.0" y="137" class="mono" font-size="12"><tspan fill="#F1F5F9" font-weight="600">JavaScript </tspan><tspan fill="#94A3B8">80.9%</tspan></text>
+    <circle cx="201.0" cy="133" r="4.5" fill="#3572A5" /><text x="212.0" y="137" class="mono" font-size="12"><tspan fill="#F1F5F9" font-weight="600">Python </tspan><tspan fill="#94A3B8">8.2%</tspan></text>
     <circle cx="346.0" cy="133" r="4.5" fill="#e34c26" /><text x="357.0" y="137" class="mono" font-size="12"><tspan fill="#F1F5F9" font-weight="600">HTML </tspan><tspan fill="#94A3B8">6.8%</tspan></text>
     <circle cx="491.0" cy="133" r="4.5" fill="#663399" /><text x="502.0" y="137" class="mono" font-size="12"><tspan fill="#F1F5F9" font-weight="600">CSS </tspan><tspan fill="#94A3B8">2.6%</tspan></text>
     <circle cx="636.0" cy="133" r="4.5" fill="#3178c6" /><text x="647.0" y="137" class="mono" font-size="12"><tspan fill="#F1F5F9" font-weight="600">TypeScript </tspan><tspan fill="#94A3B8">1.3%</tspan></text>
