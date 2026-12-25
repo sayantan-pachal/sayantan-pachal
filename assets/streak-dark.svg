@@ -100,9 +100,9 @@
     <g transform="translate(290.0, 180)">
       <circle cx="0" cy="0" r="32" fill="none" stroke="#1e293b" stroke-width="5.5" />
       <circle cx="0" cy="0" r="32" fill="none" stroke="#34D399" stroke-width="5.5"
-              stroke-dasharray="172.3 201.1" stroke-linecap="round"
+              stroke-dasharray="0.0 201.1" stroke-linecap="round"
               transform="rotate(-90)" filter="url(#streak-dark-softglow)" />
-      <text x="0" y="9" text-anchor="middle" class="sans" font-size="25" font-weight="700" fill="#F1F5F9">6</text>
+      <text x="0" y="9" text-anchor="middle" class="sans" font-size="25" font-weight="700" fill="#F1F5F9">0</text>
     </g>
 
     <!-- Tile 3: Longest Streak -->
